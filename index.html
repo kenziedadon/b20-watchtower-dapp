@@ -98,7 +98,7 @@
       <p class="subtitle">Agentic Stock Finance — Base Mainnet</p>
       <div style="margin-top:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">
         <span class="badge badge-ok">ERC-8004 Agent #1151481</span>
-        <span class="badge badge-accent">Builder Code bc_mxtjmjgd</span>
+        <span class="badge badge-accent">Builder Codes: bc_mxtjmjgd + bc_zbkeegkt</span>
         <span class="badge badge-ok">x402 USDC Micropayments</span>
       </div>
     </header>
@@ -221,8 +221,12 @@ and only move after a second, explicit USDC authorization.</pre>
         <span class="proof-value"><code id="proofSigner"></code></span>
       </div>
       <div class="proof-item">
-        <span class="proof-label">ERC-8021 Builder Code</span>
-        <span class="proof-value">bc_mxtjmjgd (0x62635f6d78746a6d6a6764)</span>
+        <span class="proof-label">ERC-8021 Builder Codes</span>
+        <span class="proof-value">bc_mxtjmjgd + bc_zbkeegkt (dual-code)</span>
+      </div>
+      <div class="proof-item">
+        <span class="proof-label">Dual-Code ERC-8021 Suffix</span>
+        <span class="proof-value"><code id="dualCodeSuffix"></code></span>
       </div>
       <div class="proof-item">
         <span class="proof-label">x402 Asset</span>
@@ -242,7 +246,8 @@ and only move after a second, explicit USDC authorization.</pre>
       BASE_USDC: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
       WATCHTOWER_SIGNER: '0xe7a16be2af1ece8922d9d3ad55c03e29004e540f',
       AGENT_ID: '1151481',
-      BUILDER_CODE: 'bc_mxtjmjgd',
+      BUILDER_CODES: ['bc_mxtjmjgd', 'bc_zbkeegkt'],
+      DUAL_ERC8021_SUFFIX: '0x62635f6d78746a6d6a67642c62635f7a626b6565676b74170080218021802180218021802180218021',
       SPREAD_FLAG: 0.5,
       ENDPOINTS: {
         '/stock-brief': { units: 10000n, usd: '$0.01', label: '/stock-brief ($0.01 USDC)' },
@@ -306,6 +311,7 @@ and only move after a second, explicit USDC authorization.</pre>
     const cachedBtn = document.getElementById('cachedBtn');
     const signerDisplay = document.getElementById('signerDisplay');
     const proofSigner = document.getElementById('proofSigner');
+    const dualCodeSuffix = document.getElementById('dualCodeSuffix');
     const marksBody = document.getElementById('marksBody');
     const markSourceEl = document.getElementById('markSource');
     const handshakeLog = document.getElementById('handshakeLog');
@@ -320,6 +326,7 @@ and only move after a second, explicit USDC authorization.</pre>
     // ===== INIT =====
     signerDisplay.textContent = shortAddr(CONFIG.WATCHTOWER_SIGNER);
     proofSigner.textContent = CONFIG.WATCHTOWER_SIGNER;
+    dualCodeSuffix.textContent = CONFIG.DUAL_ERC8021_SUFFIX;
     renderReceipts();
     renderTable();
     updateClock();
