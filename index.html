@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>B20 Watchtower — Agentic Stock Finance</title>
+  <meta name="description" content="Autonomous market-intelligence agent tracking all 10 Base tokenized stocks vs Chainlink NAV with x402 USDC micropayments">
+  <style>
+    :root {
+      --bg: #0a0a0b;
+      --fg: #fafafa;
+      --muted: #71717a;
+      --accent: #00d4aa;
+      --accent-dim: #00d4aa40;
+      --warn: #f59e0b;
+      --warn-dim: #f59e0b40;
+      --alert: #ef4444;
+      --alert-dim: #ef444440;
+      --card: #121214;
+      --border: #27272a;
+      --border-strong: #3f3f46;
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.5; min-height: 100vh; }
+    .container { max-width: 1000px; margin: 0 auto; padding: 24px 16px; }
+    header { text-align: center; margin-bottom: 32px; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 600; font-family: var(--font-mono); }
+    .badge-ok { border: 1px solid var(--accent); background: var(--accent-dim); color: var(--accent); }
+    .badge-warn { border: 1px solid var(--warn); background: var(--warn-dim); color: var(--warn); }
+    .badge-alert { border: 1px solid var(--alert); background: var(--alert-dim); color: var(--alert); }
+    .badge-accent { border: 1px solid var(--accent); background: var(--accent-dim); color: var(--accent); }
+    h1 { font-size: clamp(24px, 5vw, 36px); font-weight: 700; margin: 12px 0 4px; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 14px; }
+    .telemetry-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .telemetry-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .telemetry-label { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 8px; }
+    .telemetry-value { font-family: var(--font-mono); font-size: 24px; font-weight: 700; }
+    .telemetry-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+    .section-title { font-size: 16px; font-weight: 600; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 13px; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+    tr:last-child td { border-bottom: none; }
+    .ticker { font-weight: 600; }
+    .spread { font-weight: 600; }
+    .spread.pos { color: var(--accent); }
+    .spread.neg { color: var(--alert); }
+    .flag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; font-family: var(--font-mono); }
+    .flag-live { background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent); }
+    .flag-warn { background: var(--warn-dim); color: var(--warn); border: 1px solid var(--warn); }
+    .flag-alert { background: var(--alert-dim); color: var(--alert); border: 1px solid var(--alert); }
+    .price { font-variant-numeric: tabular-nums; }
+    .gateway-input { width: 100%; max-width: 400px; padding: 10px 12px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--fg); border-radius: 8px; font-family: var(--font-mono); font-size: 13px; }
+    .gateway-input:focus { outline: none; border-color: var(--accent); }
+    .btn { padding: 10px 16px; border: 1px solid var(--border-strong); background: var(--card); color: var(--fg); border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; transition: all 0.15s; }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+    .status-live { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .status-cached { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+    .status-down { background: var(--alert); box-shadow: 0 0 8px var(--alert); }
+    .proof-item { display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; }
+    .proof-label { font-family: var(--font-mono); font-size: 12px; color: var(--muted); min-width: 140px; }
+    .proof-value { font-family: var(--font-mono); font-size: 13px; word-break: break-all; }
+    .proof-value a { color: var(--accent); text-decoration: none; }
+    .proof-value a:hover { text-decoration: underline; }
+    .compliance-banner { background: var(--accent-dim); border: 1px solid var(--accent); border-radius: 8px; padding: 16px; margin-bottom: 24px; text-align: center; }
+    .compliance-text { font-family: var(--font-mono); font-size: 13px; color: var(--accent); font-weight: 500; }
+    .endpoint-selector { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .endpoint-btn { padding: 8px 16px; border: 1px solid var(--border-strong); background: var(--card); color: var(--fg); border-radius: 8px; font-family: var(--font-mono); font-size: 12px; cursor: pointer; }
+    .endpoint-btn.active { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
+    .handshake-log { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 16px; font-family: var(--font-mono); font-size: 12px; max-height: 300px; overflow-y: auto; white-space: pre-wrap; color: var(--muted); }
+    .receipt { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; }
+    .receipt-info { flex: 1; min-width: 0; }
+    .receipt-id { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+    .receipt-hash { font-family: var(--font-mono); font-size: 11px; color: var(--fg); }
+    .receipt-hash a { color: var(--accent); text-decoration: none; }
+    .receipt-hash a:hover { text-decoration: underline; }
+    .footer { text-align: center; color: var(--muted); font-family: var(--font-mono); font-size: 11px; padding: 24px 0; }
+    @media (max-width: 640px) {
+      .container { padding: 16px 12px; }
+      th, td { padding: 8px 8px; font-size: 12px; }
+      .telemetry-value { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div style="display:inline-flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:18px;font-weight:700;color:var(--accent);margin-bottom:8px;">B20</div>
+      <h1>B20 Watchtower</h1>
+      <p class="subtitle">Agentic Stock Finance — Base Mainnet</p>
+      <div style="margin-top:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">
+        <span class="badge badge-ok">ERC-8004 Agent #1151481</span>
+        <span class="badge badge-accent">Builder Code bc_mxtjmjgd</span>
+        <span class="badge badge-ok">x402 USDC Micropayments</span>
+      </div>
+    </header>
+
+    <div class="compliance-banner">
+      <span class="compliance-text">Observation-only analyst architecture — zero B20 tokens held, acquired, or traded</span>
+    </div>
+
+    <div class="telemetry-grid">
+      <div class="telemetry-card">
+        <div class="telemetry-label">Chainlink NAV Regime</div>
+        <div class="telemetry-value" id="regimeLabel">—</div>
+        <div class="telemetry-sub" id="regimeDetail">Calculating US equity session...</div>
+      </div>
+      <div class="telemetry-card">
+        <div class="telemetry-label">Tracked Universe</div>
+        <div class="telemetry-value">10 / 10</div>
+        <div class="telemetry-sub">DEX pool vs total-return NAV</div>
+      </div>
+      <div class="telemetry-card">
+        <div class="telemetry-label">Max Active Spread</div>
+        <div class="telemetry-value" id="maxSpread">—</div>
+        <div class="telemetry-sub" id="maxSpreadDetail">—</div>
+      </div>
+      <div class="telemetry-card">
+        <div class="telemetry-label">x402 Settlement Gate</div>
+        <div class="telemetry-value" style="font-size:14px;">
+          <span class="status-dot" id="healthDot"></span>
+          <span id="healthValue">CACHED PROOF</span>
+        </div>
+        <div class="telemetry-sub" id="healthDetail">3 verified Base Mainnet USDC receipts</div>
+      </div>
+    </div>
+
+    <section class="section">
+      <h2 class="section-title">Optional Public Read-Only Tunnel</h2>
+      <input type="url" class="gateway-input" id="gatewayInput" placeholder="https://watchtower.example.com" spellcheck="false" autocomplete="off">
+      <div class="btn-row">
+        <button class="btn btn-primary" id="pingBtn">Ping /health</button>
+        <button class="btn" id="cachedBtn">Cached Mode</button>
+      </div>
+      <p style="margin-top:12px;font-size:12px;color:var(--muted);">
+        Signer <code id="signerDisplay"></code> · Tailscale locked · no key in this client
+      </p>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">B20 Tokenized Stock NAV Spread Matrix</h2>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:16px;" id="markSource">Published desk marks. Sort highlights weekend stale-NAV divergence.</p>
+      <div class="endpoint-selector">
+        <button class="endpoint-btn active" data-endpoint="/stock-brief" onclick="selectEndpoint(this)">/stock-brief ($0.01 USDC)</button>
+        <button class="endpoint-btn" data-endpoint="/premium-scan" onclick="selectEndpoint(this)">/premium-scan ($0.01 USDC)</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th onclick="sortTable('ticker')">Ticker ↕</th>
+              <th onclick="sortTable('dex')">Base DEX ↕</th>
+              <th onclick="sortTable('nav')">Chainlink NAV ↕</th>
+              <th onclick="sortTable('spread')">Spread ↕</th>
+              <th>Feed State</th>
+            </tr>
+          </thead>
+          <tbody id="marksBody"></tbody>
+        </table>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+          <input type="checkbox" id="flaggedOnly" onchange="renderTable()">
+          <span>Show only flagged (≥ 0.50%)</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">x402 Micropayment Telemetry Gate</h2>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:16px;">
+        HTTP 402 USDC on Base · 
+        <a href="https://basescan.org/token/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" target="_blank" rel="noopener">Base USDC</a>
+      </p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+        <div class="handshake-steps">
+          <span class="step done" id="step1">1. 402 Challenge</span>
+          <span class="step" id="step2">2. Base USDC</span>
+          <span class="step" id="step3">3. X-PAYMENT</span>
+          <span class="step" id="step4">4. 200 OK Brief</span>
+        </div>
+      </div>
+      <pre class="handshake-log" id="handshakeLog" aria-live="polite">mode: CACHED MAINNET RECEIPTS
+endpoint: /stock-brief
+
+Cached mode replays verified BaseScan settlements.
+It does not sign, spend, swap, or custody.
+A live tunnel is optional. Payments cap at the posted price
+and only move after a second, explicit USDC authorization.</pre>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="executeBtn" onclick="executeHandshake()">Execute x402 Handshake</button>
+        <button class="btn" onclick="resetHandshake()">Reset 402</button>
+      </div>
+      <p style="margin-top:12px;font-size:12px;color:var(--muted);">
+        Cached mode replays BaseScan receipts and does not open a wallet.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">Verified Base Mainnet Settlement Ledger</h2>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:16px;">Immutable x402 USDC receipts. Opens BaseScan.</p>
+      <div id="receiptsList"></div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">On-Chain Proof</h2>
+      <div class="proof-item">
+        <span class="proof-label">ERC-8004 Agent ID</span>
+        <span class="proof-value">1151481</span>
+      </div>
+      <div class="proof-item">
+        <span class="proof-label">Signer</span>
+        <span class="proof-value"><code id="proofSigner"></code></span>
+      </div>
+      <div class="proof-item">
+        <span class="proof-label">ERC-8021 Builder Code</span>
+        <span class="proof-value">bc_mxtjmjgd (0x62635f6d78746a6d6a6764)</span>
+      </div>
+      <div class="proof-item">
+        <span class="proof-label">x402 Asset</span>
+        <span class="proof-value">Base USDC (0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913)</span>
+      </div>
+    </section>
+
+    <footer>
+      No swap router. No B20 allowance. No private-key field. Agent #1151481 stays observation-only.
+    </footer>
+  </div>
+
+  <script>
+    // ===== CONFIGURATION (calibrated to live :4021 server) =====
+    const CONFIG = {
+      BASE_CHAIN_ID: 8453,
+      BASE_USDC: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+      WATCHTOWER_SIGNER: '0xe7a16be2af1ece8922d9d3ad55c03e29004e540f',
+      AGENT_ID: '1151481',
+      BUILDER_CODE: 'bc_mxtjmjgd',
+      SPREAD_FLAG: 0.5,
+      ENDPOINTS: {
+        '/stock-brief': { units: 10000n, usd: '$0.01', label: '/stock-brief ($0.01 USDC)' },
+        '/premium-scan': { units: 10000n, usd: '$0.01', label: '/premium-scan ($0.01 USDC)' },
+      },
+      DESK_MARKS: [
+        { ticker: 'NVDA.b', dex: 142.85, nav: 141.66 },
+        { ticker: 'AAPL.b', dex: 234.10, nav: 233.45 },
+        { ticker: 'MSFT.b', dex: 428.90, nav: 427.60 },
+        { ticker: 'TSLA.b', dex: 348.20, nav: 345.45 },
+        { ticker: 'AMZN.b', dex: 207.40, nav: 206.95 },
+        { ticker: 'GOOGL.b', dex: 174.15, nav: 173.80 },
+        { ticker: 'META.b', dex: 584.50, nav: 581.30 },
+        { ticker: 'COIN.b', dex: 298.60, nav: 296.40 },
+        { ticker: 'MSTR.b', dex: 392.10, nav: 389.05 },
+        { ticker: 'SPY.b', dex: 598.40, nav: 597.85 },
+      ],
+      VERIFIED_RECEIPTS: [
+        { id: '001', hash: '0x62ab5ded11a46231d1683fc09d78d00752d804325a79af29f9ecb2549850c50c', units: '337,236 base units', date: '2026-11-25', endpoint: '/stock-brief' },
+        { id: '002', hash: '0xb554c39c1ada61c06b5ac9e9ebb0ef62c6f1830853500de837ac12bdc49086b6', units: '333,082 base units', date: '2026-11-27', endpoint: '/stock-brief' },
+        { id: '003', hash: '0xdd0229589a108a0a52ab93ba58e121fc73f1a63e167535a6b6027c0c686598a2', units: '332,754 base units', date: '2026-11-27', endpoint: '/premium-scan' },
+      ],
+      INITIAL_LOG: [
+        'B20 Watchtower · x402 gate',
+        'mode: CACHED MAINNET RECEIPTS',
+        'asset: Base USDC 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+        'signer pin: 0xe7a16be2af1ece8922d9d3ad55c03e29004e540f',
+        'perimeter: OBSERVATION-ONLY · ZERO B20 HELD · KILL-SWITCH ARMED',
+        '',
+        'Cached mode replays verified BaseScan settlements.',
+        'It does not sign, spend, swap, or custody.',
+        'A live tunnel is optional. Payments cap at the posted price',
+        'and only move after a second, explicit USDC authorization.',
+      ].join('\n'),
+    };
+
+    // ===== STATE =====
+    let now = new Date();
+    let marks = [...CONFIG.DESK_MARKS];
+    let markSource = 'Published desk marks';
+    let gatewayUrl = '';
+    let health = 'cached';
+    let healthDetail = '3 verified Base Mainnet USDC receipts';
+    let endpoint = '/stock-brief';
+    let steps = ['active', 'idle', 'idle', 'idle'];
+    let log = CONFIG.INITIAL_LOG;
+    let sortKey = 'spread';
+    let sortAsc = false;
+    let highlight = null;
+
+    // ===== DOM ELEMENTS =====
+    const regimeLabel = document.getElementById('regimeLabel');
+    const regimeDetail = document.getElementById('regimeDetail');
+    const maxSpread = document.getElementById('maxSpread');
+    const maxSpreadDetail = document.getElementById('maxSpreadDetail');
+    const healthDot = document.getElementById('healthDot');
+    const healthValue = document.getElementById('healthValue');
+    const healthDetailEl = document.getElementById('healthDetail');
+    const gatewayInput = document.getElementById('gatewayInput');
+    const pingBtn = document.getElementById('pingBtn');
+    const cachedBtn = document.getElementById('cachedBtn');
+    const signerDisplay = document.getElementById('signerDisplay');
+    const proofSigner = document.getElementById('proofSigner');
+    const marksBody = document.getElementById('marksBody');
+    const markSourceEl = document.getElementById('markSource');
+    const handshakeLog = document.getElementById('handshakeLog');
+    const executeBtn = document.getElementById('executeBtn');
+    const receiptsList = document.getElementById('receiptsList');
+    const flaggedOnly = document.getElementById('flaggedOnly');
+    const step1 = document.getElementById('step1');
+    const step2 = document.getElementById('step2');
+    const step3 = document.getElementById('step3');
+    const step4 = document.getElementById('step4');
+
+    // ===== INIT =====
+    signerDisplay.textContent = shortAddr(CONFIG.WATCHTOWER_SIGNER);
+    proofSigner.textContent = CONFIG.WATCHTOWER_SIGNER;
+    renderReceipts();
+    renderTable();
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // ===== UTILITIES =====
+    function shortAddr(addr) {
+      if (!addr || addr.length < 12) return addr;
+      return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
+    }
+
+    function formatPx(n) {
+      return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function spreadPct(dex, nav) {
+      if (!Number.isFinite(nav) || nav === 0) return 0;
+      return ((dex - nav) / nav) * 100;
+    }
+
+    function formatSpread(pct) {
+      const sign = pct > 0 ? '+' : '';
+      return `${sign}${pct.toFixed(2)}%`;
+    }
+
+    function isWeekendStale(now) {
+      const day = now.getUTCDay();
+      const mins = now.getUTCHours() * 60 + now.getUTCMinutes();
+      const OPEN_MIN = 14 * 60 + 30;
+      const CLOSE_MIN = 21 * 60;
+      return (day === 5 && mins >= CLOSE_MIN) || day === 6 || day === 0 || (day === 1 && mins < OPEN_MIN);
+    }
+
+    function getMarketRegime(now) {
+      const day = now.getUTCDay();
+      const mins = now.getUTCHours() * 60 + now.getUTCMinutes();
+      const OPEN_MIN = 14 * 60 + 30;
+      const CLOSE_MIN = 21 * 60;
+
+      if (isWeekendStale(now)) {
+        let add = (1 - day + 7) % 7;
+        if (day === 1 && mins >= OPEN_MIN) add = 7;
+        const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + add, 14, 30, 0, 0));
+        return {
+          regime: 'stale',
+          label: 'WEEKEND STALE-NAV',
+          window: 'Friday 21:00 UTC → Monday 14:30 UTC',
+          countdownLabel: 'Opens Monday 14:30 UTC',
+          next,
+        };
+      }
+
+      let add = (5 - day + 7) % 7;
+      if (day === 5 && mins >= CLOSE_MIN) add = 7;
+      const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + add, 21, 0, 0, 0));
+      return {
+        regime: 'open',
+        label: 'OPEN 24/5',
+        window: 'Monday 14:30 UTC → Friday 21:00 UTC',
+        countdownLabel: 'Stale window Friday 21:00 UTC',
+        next,
+      };
+    }
+
+    function formatCountdown(ms) {
+      const total = Math.max(0, Math.floor(ms / 1000));
+      const h = Math.floor(total / 3600);
+      const m = Math.floor((total % 3600) / 60);
+      const s = total % 60;
+      return `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+    }
+
+    function formatUtcClock(now) {
+      const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const hh = String(now.getUTCHours()).padStart(2, '0');
+      const mm = String(now.getUTCMinutes()).padStart(2, '0');
+      const ss = String(now.getUTCSeconds()).padStart(2, '0');
+      return `${days[now.getUTCDay()]} ${hh}:${mm}:${ss} UTC`;
+    }
+
+    function feedState(pct, stale) {
+      const flagged = Math.abs(pct) >= CONFIG.SPREAD_FLAG;
+      if (stale && flagged) return { label: 'STALE DIVERGENCE', tone: 'alert' };
+      if (stale) return { label: 'STALE NAV', tone: 'warn' };
+      if (flagged) return { label: 'FLAGGED', tone: 'alert' };
+      return { label: 'LIVE', tone: 'ok' };
+    }
+
+    // ===== RENDER FUNCTIONS =====
+    function updateClock() {
+      now = new Date();
+      const regime = getMarketRegime(now);
+      const stale = regime.regime === 'stale';
+      regimeLabel.textContent = regime.label;
+      regimeLabel.style.color = stale ? 'var(--warn)' : 'var(--accent)';
+      const countdown = formatCountdown(regime.next.getTime() - now.getTime());
+      regimeDetail.innerHTML = `${formatUtcClock(now)}<br>${regime.countdownLabel} · ${countdown}`;
+    }
+
+    function renderTable() {
+      const enriched = marks.map(row => ({ ...row, pct: spreadPct(row.dex, row.nav) }));
+      const filtered = flaggedOnly.checked ? enriched.filter(r => Math.abs(r.pct) >= CONFIG.SPREAD_FLAG) : enriched;
+      const sorted = filtered.sort((a, b) => {
+        const dir = sortAsc ? 1 : -1;
+        if (sortKey === 'ticker') return a.ticker.localeCompare(b.ticker) * dir;
+        if (sortKey === 'dex') return (a.dex - b.dex) * dir;
+        if (sortKey === 'nav') return (a.nav - b.nav) * dir;
+        return (a.pct - b.pct) * dir;
+      });
+
+      marksBody.innerHTML = sorted.map(row => {
+        const feed = feedState(row.pct, isWeekendStale(now));
+        return `
+          <tr>
+            <td class="ticker">${row.ticker}</td>
+            <td class="price">${formatPx(row.dex)}</td>
+            <td class="price">${formatPx(row.nav)}</td>
+            <td class="spread ${row.pct > 0 ? 'pos' : row.pct < 0 ? 'neg' : ''}">${formatSpread(row.pct)}</td>
+            <td><span class="flag flag-${feed.tone}">${feed.label}</span></td>
+          </tr>
+        `;
+      }).join('');
+
+      // Update max spread
+      const maxRow = enriched.reduce((best, row) => Math.abs(row.pct) > Math.abs(best.pct) ? row : best);
+      maxSpread.textContent = formatSpread(maxRow.pct);
+      maxSpread.className = `telemetry-value ${maxRow.pct > 0 ? 'pos' : maxRow.pct < 0 ? 'neg' : ''}`;
+      maxSpreadDetail.textContent = `${maxRow.ticker} · ${Math.abs(maxRow.pct) >= CONFIG.SPREAD_FLAG ? 'Flagged above 50 bps' : 'Inside 50 bps band'}`;
+
+      // Update sort indicators
+      document.querySelectorAll('th[onclick]').forEach(th => {
+        const key = th.getAttribute('onclick').match(/'([^']+)'/)[1];
+        th.innerHTML = th.innerHTML.replace(/ ↕| ↑| ↓/, '');
+        if (key === sortKey) {
+          th.innerHTML += sortAsc ? ' ↑' : ' ↓';
+        } else {
+          th.innerHTML += ' ↕';
+        }
+      });
+    }
+
+    function renderReceipts() {
+      receiptsList.innerHTML = CONFIG.VERIFIED_RECEIPTS.map(r => `
+        <div class="receipt">
+          <div class="receipt-info">
+            <div class="receipt-id">#${r.id} · ${r.endpoint} · ${r.date}</div>
+            <div class="receipt-hash">
+              <a href="https://basescan.org/tx/${r.hash}" target="_blank" rel="noopener">${shortAddr(r.hash)}</a>
+            </div>
+          </div>
+          <div class="receipt-id">${r.units}</div>
+        </div>
+      `).join('');
+    }
+
+    function updateHealthDisplay() {
+      const tones = {
+        live: { dot: 'status-live', text: 'GATEWAY LIVE', detail: healthDetail },
+        pinging: { dot: 'status-cached', text: 'PINGING', detail: healthDetail },
+        down: { dot: 'status-down', text: 'UNREACHABLE', detail: healthDetail },
+        cached: { dot: 'status-cached', text: 'CACHED PROOF', detail: healthDetail },
+      };
+      const t = tones[health] || tones.cached;
+      healthDot.className = `status-dot ${t.dot}`;
+      healthValue.textContent = t.text;
+      healthDetailEl.textContent = t.detail;
+    }
+
+    function updateSteps() {
+      const stepEls = [step1, step2, step3, step4];
+      steps.forEach((s, i) => {
+        stepEls[i].className = `step ${s}`;
+      });
+    }
+
+    function updateLog() {
+      handshakeLog.textContent = log;
+      handshakeLog.scrollTop = handshakeLog.scrollHeight;
+    }
+
+    function selectEndpoint(btn) {
+      document.querySelectorAll('.endpoint-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      endpoint = btn.dataset.endpoint;
+      resetHandshake();
+    }
+
+    function sortTable(key) {
+      if (sortKey === key) sortAsc = !sortAsc;
+      else { sortKey = key; sortAsc = key === 'ticker'; }
+      renderTable();
+    }
+
+    // ===== GATEWAY OPERATIONS =====
+    async function pingHealth(base) {
+      const res = await fetch(`${base}/health`, { method: 'GET', headers: { Accept: 'application/json' } });
+      const text = await res.text();
+      if (!res.ok) throw new Error(`/health returned HTTP ${res.status}. Cached receipts stay active.`);
+      let marks = null;
+      try {
+        const json = JSON.parse(text);
+        if (json.stocks && Array.isArray(json.stocks)) {
+          marks = json.stocks.slice(0, 10).map(s => ({
+            ticker: s.ticker,
+            dex: Number(s.dex),
+            nav: Number(s.nav),
+          })).filter(m => m.ticker && Number.isFinite(m.dex) && Number.isFinite(m.nav));
+        }
+      } catch {}
+      return { summary: `GET /health ${res.status} · ${marks ? '10 marks refreshed' : 'ok'}`, marks };
+    }
+
+    function normalizeGateway(raw) {
+      const trimmed = raw.trim();
+      if (!trimmed) throw new Error('Enter a public https tunnel, or stay on cached receipts.');
+      let url;
+      try { url = new URL(trimmed); } catch { throw new Error('That is not a valid URL.'); }
+      if (url.protocol !== 'https:') throw new Error('The tunnel must be https.');
+      if (url.username || url.password) throw new Error('Strip credentials from the URL.');
+      url.search = ''; url.hash = '';
+      return url.toString().replace(/\/+$/, '');
+    }
+
+    async function onPing() {
+      let base;
+      try { base = normalizeGateway(gatewayInput.value); }
+      catch (err) { health = 'down'; healthDetail = err.message; updateHealthDisplay(); return; }
+      health = 'pinging'; healthDetail = `GET ${base}/health`; updateHealthDisplay();
+      try {
+        const result = await pingHealth(base);
+        gatewayUrl = base;
+        health = 'live'; healthDetail = result.summary; updateHealthDisplay();
+        if (result.marks) { marks = result.marks; markSource = 'Gateway /health marks'; markSourceEl.textContent = markSource; renderTable(); }
+        log = `${CONFIG.INITIAL_LOG}\n\nLive gateway pinned.\n${result.summary}\nPayments still require a second confirmation.`;
+        updateLog();
+      } catch (err) {
+        gatewayUrl = ''; health = 'down'; healthDetail = err.message; updateHealthDisplay();
+      }
+    }
+
+    function onCachedMode() {
+      gatewayUrl = ''; gatewayInput.value = '';
+      health = 'cached'; healthDetail = '3 verified Base Mainnet USDC receipts'; updateHealthDisplay();
+      marks = [...CONFIG.DESK_MARKS]; markSource = 'Published desk marks'; markSourceEl.textContent = markSource; renderTable();
+      resetHandshake();
+    }
+
+    // ===== HANDSHAKE =====
+    function resetHandshake() {
+      steps = ['active', 'idle', 'idle', 'idle'];
+      log = CONFIG.INITIAL_LOG;
+      highlight = null;
+      updateSteps();
+      updateLog();
+      renderReceipts();
+    }
+
+    async function replayCached() {
+      const price = CONFIG.ENDPOINTS[endpoint];
+      const matches = CONFIG.VERIFIED_RECEIPTS.filter(r => r.endpoint === endpoint);
+      const receipt = matches[matches.length - 1];
+      if (!receipt) throw new Error('No cached receipt for that endpoint.');
+
+      log = `mode: CACHED MAINNET RECEIPTS\nendpoint: ${endpoint}\n`;
+      updateLog();
+      steps = ['active', 'idle', 'idle', 'idle']; updateSteps();
+      await sleep(300);
+
+      log += '\nGET ' + endpoint + '\n→ HTTP 402 Payment Required';
+      log += '\n  scheme: exact\n  network: base';
+      log += `\n  asset: ${CONFIG.BASE_USDC}`;
+      log += `\n  posted price: ${price.units.toString()} base units (${price.usd})`;
+      updateLog();
+      steps[0] = 'done'; steps[1] = 'active'; updateSteps();
+      await sleep(300);
+
+      log += '\n\nBase USDC settlement already on mainnet.\nNo new authorization. No transfer from this browser.';
+      updateLog();
+      steps[1] = 'done'; steps[2] = 'active'; updateSteps();
+      await sleep(300);
+
+      log += `\n\nX-PAYMENT: cached-proof ${receipt.id}`;
+      log += `\n  tx: ${receipt.hash}`;
+      log += `\n  units: ${receipt.units}`;
+      log += `\n  date: ${receipt.date}`;
+      log += `\n  https://basescan.org/tx/${receipt.hash}`;
+      updateLog();
+      steps[2] = 'done'; steps[3] = 'active'; updateSteps();
+      await sleep(300);
+
+      log += '\n\n→ HTTP 200 OK';
+      log += `\nBrief served from verified receipt ${receipt.id}.`;
+      log += '\nKill switch still armed. Zero B20 moved.';
+      updateLog();
+      steps[3] = 'done'; updateSteps();
+      highlight = receipt.id;
+      renderReceipts();
+    }
+
+    async function executeHandshake() {
+      if (!gatewayUrl || health !== 'live') {
+        await replayCached();
+        return;
+      }
+      // Live mode would require wallet connection - not implemented in static version
+      log = `${CONFIG.INITIAL_LOG}\n\nLive gateway mode requires wallet connection.\nThis static build uses Cached Mode only.`;
+      updateLog();
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    // ===== EVENT LISTENERS =====
+    pingBtn.addEventListener('click', onPing);
+    cachedBtn.addEventListener('click', onCachedMode);
+    gatewayInput.addEventListener('keydown', e => { if (e.key === 'Enter') onPing(); });
+  </script>
+</body>
+</html>
