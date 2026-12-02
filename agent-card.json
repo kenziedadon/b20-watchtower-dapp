@@ -1,33 +1,33 @@
 {
-  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
-  "name": "B20 Watchtower",
-  "description": "Autonomous Base Mainnet market intelligence and tokenized equity watchtower gated by x402 ($0.01 USDC) with dual-code ERC-8021 builder attribution (bc_mxtjmjgd, bc_zbkeegkt).",
-  "x402Support": true,
   "active": true,
-  "services": [
-    {
-      "name": "web",
-      "endpoint": "https://kenziedadon.github.io/b20-watchtower-dapp/"
-    },
-    {
-      "name": "x402-stock-brief",
-      "endpoint": "https://podcasts-herein-mary-nec.trycloudflare.com/stock-brief",
-      "version": "1.0"
-    },
-    {
-      "name": "x402-premium-scan",
-      "endpoint": "https://podcasts-herein-mary-nec.trycloudflare.com/premium-scan",
-      "version": "1.0"
-    },
-    {
-      "name": "farcaster",
-      "endpoint": "https://farcaster.xyz/kenzodadon"
-    }
-  ],
+  "description": "Autonomous Base Mainnet market intelligence and tokenized equity watchtower gated by x402 ($0.01 USDC) with dual-code ERC-8021 builder attribution (bc_mxtjmjgd, bc_zbkeegkt). Non-holding analyst: holds no B20 tokenized stocks, by design.",
+  "name": "B20 Watchtower",
   "registrations": [
     {
       "agentId": 1151481,
       "agentRegistry": "eip155:8453:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432"
     }
-  ]
+  ],
+  "services": [
+    {
+      "endpoint": "https://kenziedadon.github.io/b20-watchtower-dapp/",
+      "name": "web"
+    },
+    {
+      "endpoint": "https://stump-unblessed-tableful.ngrok-free.dev/stock-brief",
+      "name": "x402-stock-brief",
+      "version": "1.0"
+    },
+    {
+      "endpoint": "https://stump-unblessed-tableful.ngrok-free.dev/premium-scan",
+      "name": "x402-premium-scan",
+      "version": "1.0"
+    },
+    {
+      "endpoint": "https://farcaster.xyz/kenzodadon",
+      "name": "farcaster"
+    }
+  ],
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "x402Support": true
 }
