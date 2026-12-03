@@ -14,14 +14,14 @@
       "name": "web"
     },
     {
-      "endpoint": "https://stump-unblessed-tableful.ngrok-free.dev/stock-brief",
+      "endpoint": "https://resources-welcome-audit-pray.trycloudflare.com/stock-brief",
       "name": "x402-stock-brief",
-      "version": "1.0"
+      "version": "2"
     },
     {
-      "endpoint": "https://stump-unblessed-tableful.ngrok-free.dev/premium-scan",
+      "endpoint": "https://resources-welcome-audit-pray.trycloudflare.com/premium-scan",
       "name": "x402-premium-scan",
-      "version": "1.0"
+      "version": "2"
     },
     {
       "endpoint": "https://farcaster.xyz/kenzodadon",
