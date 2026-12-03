@@ -14,12 +14,12 @@
       "name": "web"
     },
     {
-      "endpoint": "https://resources-welcome-audit-pray.trycloudflare.com/stock-brief",
+      "endpoint": "https://mckenzie-thinkpad-t450.tail294ad6.ts.net/stock-brief",
       "name": "x402-stock-brief",
       "version": "2"
     },
     {
-      "endpoint": "https://resources-welcome-audit-pray.trycloudflare.com/premium-scan",
+      "endpoint": "https://mckenzie-thinkpad-t450.tail294ad6.ts.net/premium-scan",
       "name": "x402-premium-scan",
       "version": "2"
     },
