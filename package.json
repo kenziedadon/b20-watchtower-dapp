@@ -1,0 +1,19 @@
+{
+  "name": "b20-watchtower-dapp",
+  "version": "2.0.0",
+  "description": "B20 Watchtower — x402 gated dapp on Base Mainnet",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "test": "tsx src/b20.test.ts",
+    "deploy": "echo 'Deploy to kenziedadon/b20-watchtower-dapp via GitHub Pages'"
+  },
+  "dependencies": {
+    "ethers": "^6.17.0"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  }
+}
