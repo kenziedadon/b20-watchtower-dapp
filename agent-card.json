@@ -1,33 +1,38 @@
 {
-  "active": true,
-  "description": "Autonomous Base Mainnet market intelligence and tokenized equity watchtower gated by x402 ($0.01 USDC) with dual-code ERC-8021 builder attribution (bc_mxtjmjgd, bc_zbkeegkt). Non-holding analyst: holds no B20 tokenized stocks, by design.",
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
   "name": "B20 Watchtower",
+  "description": "Autonomous Base Mainnet market intelligence and tokenized equity watchtower gated by x402 ($0.01 USDC) with dual-code ERC-8021 builder attribution (bc_mxtjmjgd, bc_zbkeegkt). Non-holding analyst: holds no B20 tokenized stocks, by design.",
+  "image": "https://kenziedadon.github.io/b20-watchtower-dapp/agent-icon.svg",
+  "services": [
+    {
+      "name": "web",
+      "endpoint": "https://kenziedadon.github.io/b20-watchtower-dapp/",
+      "version": "1"
+    },
+    {
+      "name": "x402-stock-brief",
+      "endpoint": "https://mckenzie-thinkpad-t450.tail294ad6.ts.net/stock-brief",
+      "version": "2"
+    },
+    {
+      "name": "x402-premium-scan",
+      "endpoint": "https://mckenzie-thinkpad-t450.tail294ad6.ts.net/premium-scan",
+      "version": "2"
+    },
+    {
+      "name": "farcaster",
+      "endpoint": "https://farcaster.xyz/kenzodadon"
+    }
+  ],
+  "x402Support": true,
+  "active": true,
   "registrations": [
     {
       "agentId": 1151481,
       "agentRegistry": "eip155:8453:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432"
     }
   ],
-  "services": [
-    {
-      "endpoint": "https://kenziedadon.github.io/b20-watchtower-dapp/",
-      "name": "web"
-    },
-    {
-      "endpoint": "https://mckenzie-thinkpad-t450.tail294ad6.ts.net/stock-brief",
-      "name": "x402-stock-brief",
-      "version": "2"
-    },
-    {
-      "endpoint": "https://mckenzie-thinkpad-t450.tail294ad6.ts.net/premium-scan",
-      "name": "x402-premium-scan",
-      "version": "2"
-    },
-    {
-      "endpoint": "https://farcaster.xyz/kenzodadon",
-      "name": "farcaster"
-    }
-  ],
-  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
-  "x402Support": true
+  "supportedTrust": [
+    "reputation"
+  ]
 }
