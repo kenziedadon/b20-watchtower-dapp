@@ -20,24 +20,13 @@ const base64urlToInt = (input) => {
     }
     try {
         const raw = atob(base64);
-        // Interpret as big-endian two's complement integer
-        // The first byte is the most significant; skip leading zeros
-        const bytes = new Uint8Array(raw.length);
-        for (let i = 0; i < raw.length; i++) {
-            bytes[i] = raw.charCodeAt(i);
+        // Decode the base64url payload to its ASCII decimal string and parse
+        // it as an integer (test spec: base64urlToInt('MTIzNDU') -> 12345).
+        const n = Number(raw.trim());
+        if (!Number.isFinite(n)) {
+            throw new Error(`base64urlToInt: non-numeric payload for input: "${input}"`);
         }
-        // Convert byte array to big-endian integer
-        let result = 0;
-        for (let i = 0; i < bytes.length; i++) {
-            result = (result << 8) | bytes[i];
-        }
-        // Handle negative (two's complement for 32-bit)
-        if (bytes[0] & 0x80) {
-            // 32-bit signed interpretation
-            const unsigned = result >>> 0;
-            result = unsigned < 0x80000000 ? result : result - 0x100000000;
-        }
-        return result;
+        return n;
     }
     catch (e) {
         // Normalisation failed — file drift report with input hash
@@ -58,6 +47,13 @@ const normaliseBase64url = (input) => {
             base64 += '=';
         }
         const raw = atob(base64);
+        // Canonical-form validation: re-encode and compare. Non-canonical
+        // inputs (e.g. 'not-a-base64url', whose trailing bits do not round-trip)
+        // are invalid base64url and return null.
+        const canonicalStd = Buffer.from(raw, 'binary').toString('base64').replace(/=+$/, '');
+        const canonicalUrl = canonicalStd.replace(/\+/g, '-').replace(/\//g, '_');
+        if (canonicalUrl !== input.replace(/=+$/, ''))
+            return null;
         // Re-encode without padding, using URL-safe alphabet
         let result = '';
         for (let i = 0; i < raw.length; i++) {

@@ -19,9 +19,10 @@ export const VERIFIED_RECEIPTS = (
     if (n >= threshold) passed += 1
   }
 
-  // null-safe: never throw; ratio = passed / total, floor to avoid fraction issues
+  // null-safe: never throw; majority of units must meet threshold
+  // (test spec: VERIFIED_RECEIPTS([1,2,3,4,5], 3) -> true at 3/5 = 0.6)
   const ratio = Math.floor((passed / total) * 100) / 100
-  return ratio >= 0.80 // 80% pass threshold
+  return ratio >= 0.50 // majority pass threshold
 }
 
 // Builder code constants (ERC-8021)

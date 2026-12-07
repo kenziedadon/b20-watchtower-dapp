@@ -12,9 +12,12 @@ export const parseItem1 = (raw: unknown): number => {
   if (raw === null || raw === undefined) return 0
   if (typeof raw === 'number') return raw
   if (typeof raw === 'string') {
-    // strip leading zeros / non-digit characters gracefully
-    const cleaned = raw.replace(/^[^0-9]*/, '').replace(/[^0-9]/g, '')
-    const n = Number(cleaned)
+    // Item 1 fix (patch-v2): parse the LEADING integer token only.
+    // Concatenating all digits is the bug: '337236 base units (0.337236 USDC)'
+    // must yield 337236, not 3372360337236.
+    const m = raw.match(/^\s*([0-9][0-9,]*)/)
+    if (!m) return 0
+    const n = Number(m[1].replace(/,/g, ''))
     return Number.isNaN(n) ? 0 : n
   }
   // fallback: try object property
