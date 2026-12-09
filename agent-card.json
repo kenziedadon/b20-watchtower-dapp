@@ -7,21 +7,25 @@
     {
       "name": "web",
       "endpoint": "https://kenziedadon.github.io/b20-watchtower-dapp/",
-      "version": "1"
+      "version": "1",
+      "description": "Public B20 Watchtower dashboard: live premium/discount board for all 10 B20 tokenized stocks versus Chainlink NAV, with gateway health and snapshot freshness."
     },
     {
       "name": "x402-stock-brief",
       "endpoint": "https://mckenzie-thinkpad-t450.tail294ad6.ts.net/stock-brief",
-      "version": "2"
+      "version": "2",
+      "description": "Read-only research brief for one B20 tokenized stock: verifies the AMM price against Chainlink NAV, flags stale-NAV windows, and returns premium/discount telemetry. Non-holding analyst agent; holds and trades nothing. Pay-per-call via x402 ($0.01 USDC)."
     },
     {
       "name": "x402-premium-scan",
       "endpoint": "https://mckenzie-thinkpad-t450.tail294ad6.ts.net/premium-scan",
-      "version": "2"
+      "version": "2",
+      "description": "Read-only full-board scan of all 10 B20 tokenized stocks ranked by premium/discount versus Chainlink NAV, with NAV-age flags for the weekend stale-NAV window. Non-holding analyst agent; holds and trades nothing. Pay-per-call via x402 ($0.01 USDC)."
     },
     {
       "name": "farcaster",
-      "endpoint": "https://farcaster.xyz/kenzodadon"
+      "endpoint": "https://farcaster.xyz/kenzodadon",
+      "description": "Operator profile for B20 Watchtower on Farcaster (@kenzodadon): build-in-public updates and premium/discount snapshots."
     }
   ],
   "x402Support": true,
