@@ -63,6 +63,16 @@
     .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
     .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 8px; }
     .status-live { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .source-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 11px;
+      letter-spacing: 0.04em; text-transform: uppercase;
+      border: 1px solid var(--border-strong); color: var(--muted);
+    }
+    .source-pill.active-desk { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
+    .source-pill.active-live { color: var(--fg); border-color: var(--border-strong); background: #1a1a1c; }
+    .free-note { font-size: 12px; color: var(--muted); margin-top: 8px; max-width: 42rem; }
+
     .status-cached { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
     .status-down { background: var(--alert); box-shadow: 0 0 8px var(--alert); }
     .proof-item { display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; }
@@ -148,6 +158,11 @@
     <section class="section">
       <h2 class="section-title">B20 Tokenized Stock NAV Spread Matrix</h2>
       <p style="font-size:13px;color:var(--muted);margin-bottom:16px;" id="markSource">Published desk marks. Sort highlights weekend stale-NAV divergence.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;">
+        <span class="source-pill active-desk" id="pillDesk">DESK MARKS</span>
+        <span class="source-pill" id="pillLive">LIVE GATEWAY</span>
+        <span class="source-pill" id="pillFree">FREE CATALOG</span>
+      </div>
       <div class="endpoint-selector">
         <button class="endpoint-btn active" data-endpoint="/stock-brief" onclick="selectEndpoint(this)">/stock-brief ($0.01 USDC)</button>
         <button class="endpoint-btn" data-endpoint="/premium-scan" onclick="selectEndpoint(this)">/premium-scan ($0.01 USDC)</button>
@@ -240,14 +255,14 @@ and only move after a second, explicit USDC authorization.</pre>
   </div>
 
   <script>
-    // ===== CONFIGURATION (calibrated to live :4021 server) =====
+    // ===== CONFIGURATION (calibrated to live :4021 server) ====
     const CONFIG = {
       BASE_CHAIN_ID: 8453,
       BASE_USDC: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
       WATCHTOWER_SIGNER: '0xe7a16be2af1ece8922d9d3ad55c03e29004e540f',
       AGENT_ID: '1151481',
       BUILDER_CODES: ['bc_mxtjmjgd', 'bc_zbkeegkt'],
-      DUAL_ERC8021_SUFFIX: '0x62635f6d78746a6d6a67642c62635f7a626b6565676b74170080218021802180218021802180218021',
+      DUAL_ERC8021_SUFFIX: '0x62635f6d78746a6d6a67642c62635f7a626b6565676b741700802180218021802180218021',
       SPREAD_FLAG: 0.5,
       ENDPOINTS: {
         '/stock-brief': { units: 10000n, usd: '$0.01', label: '/stock-brief ($0.01 USDC)' },
@@ -284,6 +299,32 @@ and only move after a second, explicit USDC authorization.</pre>
       ].join('\n'),
     };
 
+    // ===== PATCH V2 FIXES (re-applied from stash, zero silent loss) ====
+
+    // Item 1: Parse receipt units null-safe — extract leading integer token.
+    // Old: replace(/[^\\d]/g,"") concatenates ALL digits, breaking ratio when
+    // units carry both base units and a decimal (e.g. "337236 base units (0.337236 USDC)").
+    // New: parse the leading integer token; if no token matches, return 'unreadable-amount'.
+    function parseReceiptUnits(unitsStr) {
+      if (!unitsStr) return 'unreadable-amount';
+      const match = unitsStr.match(/^([0-9,]+)/);
+      if (!match) return 'unreadable-amount';
+      const numeric = match[1].replace(/,/g, '');
+      return Number(numeric) || 'unreadable-amount';
+    }
+
+    // Item 2: base64url normalize — atob() rejects base64url alphabets (-_).
+    // Normalize -_ to +/ before decode so non-our gateways do not silently fall back.
+    function normalizeBase64url(b64url) {
+      if (!b64url) return b64url;
+      return b64url.replace(/_/g, '/').replace(/-/g, '+');
+    }
+
+    // Normalize all VERIFIED_RECEIPTS units on load
+    CONFIG.VERIFIED_RECEIPTS.forEach(rec => {
+      rec.parsedUnits = parseReceiptUnits(rec.units);
+    });
+
     // ===== STATE =====
     let now = new Date();
     let marks = [...CONFIG.DESK_MARKS];
@@ -298,7 +339,7 @@ and only move after a second, explicit USDC authorization.</pre>
     let sortAsc = false;
     let highlight = null;
 
-    // ===== DOM ELEMENTS =====
+    // ===== DOM ELEMENTS ====
     const regimeLabel = document.getElementById('regimeLabel');
     const regimeDetail = document.getElementById('regimeDetail');
     const maxSpread = document.getElementById('maxSpread');
@@ -323,7 +364,7 @@ and only move after a second, explicit USDC authorization.</pre>
     const step3 = document.getElementById('step3');
     const step4 = document.getElementById('step4');
 
-    // ===== INIT =====
+    // ===== INIT ====
     signerDisplay.textContent = shortAddr(CONFIG.WATCHTOWER_SIGNER);
     proofSigner.textContent = CONFIG.WATCHTOWER_SIGNER;
     dualCodeSuffix.textContent = CONFIG.DUAL_ERC8021_SUFFIX;
@@ -331,8 +372,10 @@ and only move after a second, explicit USDC authorization.</pre>
     renderTable();
     updateClock();
     setInterval(updateClock, 1000);
+    // Free desk path only — never hits /stock-brief or /premium-scan.
+    void refreshFreeDesk(false);
 
-    // ===== UTILITIES =====
+    // ===== UTILITIES ====
     function shortAddr(addr) {
       if (!addr || addr.length < 12) return addr;
       return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
@@ -415,7 +458,7 @@ and only move after a second, explicit USDC authorization.</pre>
       return { label: 'LIVE', tone: 'ok' };
     }
 
-    // ===== RENDER FUNCTIONS =====
+    // ===== RENDER FUNCTIONS ====
     function updateClock() {
       now = new Date();
       const regime = getMarketRegime(now);
@@ -469,17 +512,21 @@ and only move after a second, explicit USDC authorization.</pre>
     }
 
     function renderReceipts() {
-      receiptsList.innerHTML = CONFIG.VERIFIED_RECEIPTS.map(r => `
-        <div class="receipt">
-          <div class="receipt-info">
-            <div class="receipt-id">#${r.id} · ${r.endpoint} · ${r.date}</div>
-            <div class="receipt-hash">
-              <a href="https://basescan.org/tx/${r.hash}" target="_blank" rel="noopener">${shortAddr(r.hash)}</a>
+      receiptsList.innerHTML = CONFIG.VERIFIED_RECEIPTS.map(r => {
+        const recorded = parseReceiptUnits(r.units);
+        const ratio = Number.isFinite(recorded) && recorded > 0 ? (recorded / 10000).toFixed(4) : "N/A";
+        return `
+          <div class="receipt">
+            <div class="receipt-info">
+              <div class="receipt-id">#${r.id} · ${r.endpoint} · ${r.date}</div>
+              <div class="receipt-hash">
+                <a href="https://basescan.org/tx/${r.hash}" target="_blank" rel="noopener">${shortAddr(r.hash)}</a>
+              </div>
             </div>
+            <div class="receipt-id">${r.units} (recorded: ${recorded}) / posted: 10000 / ratio: ${ratio}</div>
           </div>
-          <div class="receipt-id">${r.units}</div>
-        </div>
-      `).join('');
+        `;
+      }).join("");
     }
 
     function updateHealthDisplay() {
@@ -520,23 +567,172 @@ and only move after a second, explicit USDC authorization.</pre>
       renderTable();
     }
 
-    // ===== GATEWAY OPERATIONS =====
-    async function pingHealth(base) {
-      const res = await fetch(`${base}/health`, { method: 'GET', headers: { Accept: 'application/json' } });
-      const text = await res.text();
-      if (!res.ok) throw new Error(`/health returned HTTP ${res.status}. Cached receipts stay active.`);
-      let marks = null;
+
+    // ===== FREE DESK (catalog + pool mid, 90s cache, desk-marks fallback) ====
+    // Observation-only. No wallet. No x402 payment endpoints.
+    const FREE_TTL_MS = 90_000;
+    const FREE_CACHE_KEY = 'b20w.desk.v1';
+    const FREE_CACHE_AT = 'b20w.desk.at.v1';
+    const CORE_FREE = [
+      { symbol: 'NVDAc', ticker: 'NVDA.b', address: '0xb20000000000000000000078ee7ce2fE4908108C' },
+      { symbol: 'AAPLc', ticker: 'AAPL.b', address: '0xb200000000000000000000C2e324d24d7eEcd1fb' },
+      { symbol: 'MSFTc', ticker: 'MSFT.b', address: '0xB200000000000000000000Ab99cFa739E253872B' },
+      { symbol: 'GOOGLc', ticker: 'GOOGL.b', address: '0xb2000000000000000000002D0BA3164cc74f58B7' },
+      { symbol: 'AMZNc', ticker: 'AMZN.b', address: '0xb200000000000000000000d9192b6B456483C2E8' },
+      { symbol: 'METAc', ticker: 'META.b', address: '0xb2000000000000000000008bC8786B856E61707C' },
+      { symbol: 'TSLAc', ticker: 'TSLA.b', address: '0xb2000000000000000000001e800a7f5189430cD0' },
+      { symbol: 'MSTRc', ticker: 'MSTR.b', address: '0xb2000000000000000000004884b426556b92883d' },
+      { symbol: 'SNDKc', ticker: 'SNDK.b', address: '0xb200000000000000000000397293Cb8cda9a10c5' },
+      { symbol: 'SPCXc', ticker: 'SPCX.b', address: '0xb2000000000000000000007b9fcbd005511aCBd5' },
+    ];
+    let lastFreeFetch = 0;
+
+    function setSourcePills(mode) {
+      const desk = document.getElementById('pillDesk');
+      const live = document.getElementById('pillLive');
+      const free = document.getElementById('pillFree');
+      if (!desk || !live || !free) return;
+      desk.className = 'source-pill' + (mode === 'desk' ? ' active-desk' : '');
+      live.className = 'source-pill' + (mode === 'live' ? ' active-live' : '');
+      free.className = 'source-pill' + (mode === 'free' ? ' active-desk' : '');
+    }
+
+    function validateMarksPayload(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const list = Array.isArray(raw.stocks) ? raw.stocks : Array.isArray(raw.marks) ? raw.marks : null;
+      if (!list || !list.length) return null;
+      const out = [];
+      for (const row of list) {
+        if (!row || typeof row !== 'object') continue;
+        const ticker = typeof row.ticker === 'string' ? row.ticker.trim() : '';
+        const dex = Number(row.dex);
+        const nav = Number(row.nav);
+        if (!ticker || !Number.isFinite(dex) || !Number.isFinite(nav) || nav <= 0) continue;
+        out.push({ ticker, dex, nav });
+        if (out.length >= 10) break;
+      }
+      return out.length ? out : null;
+    }
+
+    function readFreeCache() {
       try {
-        const json = JSON.parse(text);
-        if (json.stocks && Array.isArray(json.stocks)) {
-          marks = json.stocks.slice(0, 10).map(s => ({
-            ticker: s.ticker,
-            dex: Number(s.dex),
-            nav: Number(s.nav),
-          })).filter(m => m.ticker && Number.isFinite(m.dex) && Number.isFinite(m.nav));
-        }
+        const at = Number(sessionStorage.getItem(FREE_CACHE_AT) || 0);
+        if (!at || Date.now() - at >= FREE_TTL_MS) return null;
+        const raw = sessionStorage.getItem(FREE_CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        const marks = validateMarksPayload({ marks: parsed.marks });
+        if (!marks) return null;
+        lastFreeFetch = at;
+        return { marks, source: parsed.source || 'session cache (90s)', at };
+      } catch {
+        return null;
+      }
+    }
+
+    function writeFreeCache(nextMarks, source) {
+      try {
+        const at = Date.now();
+        lastFreeFetch = at;
+        sessionStorage.setItem(FREE_CACHE_AT, String(at));
+        sessionStorage.setItem(FREE_CACHE_KEY, JSON.stringify({ marks: nextMarks, source }));
       } catch {}
-      return { summary: `GET /health ${res.status} · ${marks ? '10 marks refreshed' : 'ok'}`, marks };
+    }
+
+    async function fetchFreeCatalogMarks() {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 12000);
+      try {
+        const [navRes, dexRes] = await Promise.all([
+          fetch('https://api.coinbase.com/v1/tokenized-stocks?page_size=500&include_zero_supply=true', {
+            headers: { Accept: 'application/json' },
+            signal: ctrl.signal,
+          }),
+          fetch('https://api.dexscreener.com/tokens/v1/base/' + CORE_FREE.map(c => c.address).join(','), {
+            headers: { Accept: 'application/json' },
+            signal: ctrl.signal,
+          }),
+        ]);
+        if (!navRes.ok) throw new Error('catalog HTTP ' + navRes.status);
+        if (!dexRes.ok) throw new Error('pools HTTP ' + dexRes.status);
+        const navBody = await navRes.json();
+        const dexBody = await dexRes.json();
+        const bySymbol = new Map();
+        for (const t of navBody.tokens || []) {
+          if (t && typeof t.symbol === 'string') bySymbol.set(t.symbol, t);
+        }
+        const byAddr = new Map();
+        const pairs = Array.isArray(dexBody) ? dexBody : [];
+        for (const p of pairs) {
+          const addr = (p.baseToken && p.baseToken.address || '').toLowerCase();
+          if (!addr) continue;
+          const liq = Number(p.liquidity && p.liquidity.usd) || 0;
+          const prev = byAddr.get(addr);
+          if (prev && prev.liq >= liq) continue;
+          byAddr.set(addr, { liq, amm: Number(p.priceUsd) });
+        }
+        const out = [];
+        for (const core of CORE_FREE) {
+          const n = bySymbol.get(core.symbol);
+          const d = byAddr.get(core.address.toLowerCase());
+          const nav = n && Number(n.nav_price);
+          const dex = d && Number(d.amm);
+          if (!Number.isFinite(nav) || !Number.isFinite(dex) || nav <= 0) continue;
+          out.push({ ticker: core.ticker, dex, nav });
+        }
+        if (!out.length) throw new Error('empty free board');
+        return out;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function refreshFreeDesk(force) {
+      const cached = readFreeCache();
+      if (!force && cached) {
+        marks = cached.marks;
+        markSource = cached.source;
+        markSourceEl.textContent = markSource + ' · cache age ' + Math.round((Date.now() - cached.at) / 1000) + 's';
+        setSourcePills('free');
+        renderTable();
+        return;
+      }
+      if (!force && lastFreeFetch && Date.now() - lastFreeFetch < FREE_TTL_MS) {
+        return;
+      }
+      try {
+        const next = await fetchFreeCatalogMarks();
+        marks = next;
+        markSource = 'Free catalog + pool mid';
+        markSourceEl.textContent = markSource;
+        writeFreeCache(next, markSource);
+        setSourcePills('free');
+        renderTable();
+      } catch (err) {
+        // CORS or network: keep published desk marks. Optional gateway can still refresh later.
+        console.warn('[b20] free desk unavailable, desk-marks fallback:', err && err.message ? err.message : err);
+        marks = [...CONFIG.DESK_MARKS];
+        markSource = 'Published desk marks (free path blocked)';
+        markSourceEl.textContent = markSource;
+        setSourcePills('desk');
+        renderTable();
+      }
+    }
+
+    // ===== GATEWAY OPERATIONS ====
+    async function pingHealth(base) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      try {
+        const res = await fetch(`${base}/health`, { method: 'GET', headers: { Accept: 'application/json' }, signal: ctrl.signal });
+        const text = await res.text();
+        if (!res.ok) throw new Error(`/health returned HTTP ${res.status}. Cached receipts stay active.`);
+        let marks = null;
+        try { marks = validateMarksPayload(JSON.parse(text)); } catch {}
+        return { summary: `GET /health ${res.status} · ${marks ? marks.length + ' marks refreshed' : 'ok'}`, marks };
+      } finally {
+        clearTimeout(timer);
+      }
     }
 
     function normalizeGateway(raw) {
@@ -559,7 +755,7 @@ and only move after a second, explicit USDC authorization.</pre>
         const result = await pingHealth(base);
         gatewayUrl = base;
         health = 'live'; healthDetail = result.summary; updateHealthDisplay();
-        if (result.marks) { marks = result.marks; markSource = 'Gateway /health marks'; markSourceEl.textContent = markSource; renderTable(); }
+        if (result.marks) { marks = result.marks; markSource = 'Gateway /health marks'; markSourceEl.textContent = markSource; writeFreeCache(result.marks, markSource); setSourcePills('live'); renderTable(); }
         log = `${CONFIG.INITIAL_LOG}\n\nLive gateway pinned.\n${result.summary}\nPayments still require a second confirmation.`;
         updateLog();
       } catch (err) {
@@ -570,11 +766,11 @@ and only move after a second, explicit USDC authorization.</pre>
     function onCachedMode() {
       gatewayUrl = ''; gatewayInput.value = '';
       health = 'cached'; healthDetail = '3 verified Base Mainnet USDC receipts'; updateHealthDisplay();
-      marks = [...CONFIG.DESK_MARKS]; markSource = 'Published desk marks'; markSourceEl.textContent = markSource; renderTable();
+      marks = [...CONFIG.DESK_MARKS]; markSource = 'Published desk marks'; markSourceEl.textContent = markSource; setSourcePills('desk'); renderTable();
       resetHandshake();
     }
 
-    // ===== HANDSHAKE =====
+    // ===== HANDSHAKE ====
     function resetHandshake() {
       steps = ['active', 'idle', 'idle', 'idle'];
       log = CONFIG.INITIAL_LOG;
@@ -640,7 +836,7 @@ and only move after a second, explicit USDC authorization.</pre>
       return new Promise(resolve => setTimeout(resolve, ms));
     }
 
-    // ===== EVENT LISTENERS =====
+    // ===== EVENT LISTENERS ====
     pingBtn.addEventListener('click', onPing);
     cachedBtn.addEventListener('click', onCachedMode);
     gatewayInput.addEventListener('keydown', e => { if (e.key === 'Enter') onPing(); });

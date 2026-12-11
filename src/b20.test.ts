@@ -98,3 +98,76 @@ describe('B20 Watchtower dapp client — GRADE-2 patch', () => {
     })
   })
 })
+
+// --- live.ts free desk + gateway (observation-only) ---
+import {
+  validateMarksPayload,
+  normalizeGateway,
+  readSessionCache,
+  writeSessionCache,
+  CACHE_TTL_MS,
+  CACHE_KEY,
+  CACHE_AT_KEY,
+  CORE_TICKERS,
+} from './live'
+
+describe('live.ts free desk helpers', () => {
+  test('CACHE_TTL_MS is 90 seconds', () => {
+    expect(CACHE_TTL_MS).toBe(90_000)
+  })
+
+  test('CORE_TICKERS lists the ten B20 symbols', () => {
+    expect(CORE_TICKERS).toHaveLength(10)
+    expect(CORE_TICKERS).toContain('NVDA')
+    expect(CORE_TICKERS).toContain('MSTR')
+  })
+
+  test('validateMarksPayload accepts stocks array', () => {
+    const marks = validateMarksPayload({
+      stocks: [
+        { ticker: 'NVDA.b', dex: 142.85, nav: 141.66 },
+        { ticker: 'AAPL.b', dex: 234.1, nav: 233.45 },
+      ],
+    })
+    expect(marks).not.toBeNull()
+    expect(marks!.length).toBe(2)
+    expect(marks![0].ticker).toBe('NVDA.b')
+  })
+
+  test('validateMarksPayload rejects empty / invalid', () => {
+    expect(validateMarksPayload(null)).toBeNull()
+    expect(validateMarksPayload({})).toBeNull()
+    expect(validateMarksPayload({ stocks: [{ ticker: 'X', dex: NaN, nav: 1 }] })).toBeNull()
+    expect(validateMarksPayload({ stocks: [{ ticker: 'X', dex: 1, nav: 0 }] })).toBeNull()
+  })
+
+  test('normalizeGateway requires https without credentials', () => {
+    expect(normalizeGateway('https://watchtower.example.com/')).toBe('https://watchtower.example.com')
+    expect(() => normalizeGateway('http://insecure.example')).toThrow()
+    expect(() => normalizeGateway('https://user:pass@host.example')).toThrow()
+    expect(() => normalizeGateway('')).toThrow()
+  })
+
+  test('session cache round-trip respects 90s TTL', () => {
+    const mem: Record<string, string> = {}
+    const storage = {
+      getItem: (k: string) => (k in mem ? mem[k] : null),
+      setItem: (k: string, v: string) => {
+        mem[k] = v
+      },
+    }
+    const marks = [{ ticker: 'NVDA.b', dex: 100, nav: 99 }]
+    const now = 1_700_000_000_000
+    writeSessionCache(storage, marks, 'unit-test', now)
+    expect(mem[CACHE_AT_KEY]).toBe(String(now))
+    expect(mem[CACHE_KEY]).toContain('NVDA.b')
+
+    const hit = readSessionCache(storage, now + 30_000)
+    expect(hit).not.toBeNull()
+    expect(hit!.marks[0].ticker).toBe('NVDA.b')
+    expect(hit!.source).toBe('unit-test')
+
+    const miss = readSessionCache(storage, now + CACHE_TTL_MS + 1)
+    expect(miss).toBeNull()
+  })
+})

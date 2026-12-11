@@ -94,4 +94,59 @@ describe('B20 Watchtower dapp client — GRADE-2 patch', () => {
         });
     });
 });
+// --- live.ts free desk + gateway (observation-only) ---
+const live_1 = require("./live");
+describe('live.ts free desk helpers', () => {
+    test('CACHE_TTL_MS is 90 seconds', () => {
+        expect(live_1.CACHE_TTL_MS).toBe(90_000);
+    });
+    test('CORE_TICKERS lists the ten B20 symbols', () => {
+        expect(live_1.CORE_TICKERS).toHaveLength(10);
+        expect(live_1.CORE_TICKERS).toContain('NVDA');
+        expect(live_1.CORE_TICKERS).toContain('MSTR');
+    });
+    test('validateMarksPayload accepts stocks array', () => {
+        const marks = (0, live_1.validateMarksPayload)({
+            stocks: [
+                { ticker: 'NVDA.b', dex: 142.85, nav: 141.66 },
+                { ticker: 'AAPL.b', dex: 234.1, nav: 233.45 },
+            ],
+        });
+        expect(marks).not.toBeNull();
+        expect(marks.length).toBe(2);
+        expect(marks[0].ticker).toBe('NVDA.b');
+    });
+    test('validateMarksPayload rejects empty / invalid', () => {
+        expect((0, live_1.validateMarksPayload)(null)).toBeNull();
+        expect((0, live_1.validateMarksPayload)({})).toBeNull();
+        expect((0, live_1.validateMarksPayload)({ stocks: [{ ticker: 'X', dex: NaN, nav: 1 }] })).toBeNull();
+        expect((0, live_1.validateMarksPayload)({ stocks: [{ ticker: 'X', dex: 1, nav: 0 }] })).toBeNull();
+    });
+    test('normalizeGateway requires https without credentials', () => {
+        expect((0, live_1.normalizeGateway)('https://watchtower.example.com/')).toBe('https://watchtower.example.com');
+        expect(() => (0, live_1.normalizeGateway)('http://insecure.example')).toThrow();
+        expect(() => (0, live_1.normalizeGateway)('https://user:pass@host.example')).toThrow();
+        expect(() => (0, live_1.normalizeGateway)('')).toThrow();
+    });
+    test('session cache round-trip respects 90s TTL', () => {
+        const mem = {};
+        const storage = {
+            getItem: (k) => (k in mem ? mem[k] : null),
+            setItem: (k, v) => {
+                mem[k] = v;
+            },
+        };
+        const marks = [{ ticker: 'NVDA.b', dex: 100, nav: 99 }];
+        const now = 1_700_000_000_000;
+        (0, live_1.writeSessionCache)(storage, marks, 'unit-test', now);
+        expect(mem[live_1.CACHE_AT_KEY]).toBe(String(now));
+        expect(mem[live_1.CACHE_KEY]).toContain('NVDA.b');
+        const hit = (0, live_1.readSessionCache)(storage, now + 30_000);
+        expect(hit).not.toBeNull();
+        expect(hit.marks[0].ticker).toBe('NVDA.b');
+        expect(hit.source).toBe('unit-test');
+        const miss = (0, live_1.readSessionCache)(storage, now + live_1.CACHE_TTL_MS + 1);
+        expect(miss).toBeNull();
+    });
+});
 //# sourceMappingURL=b20.test.js.map
