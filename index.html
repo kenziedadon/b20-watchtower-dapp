@@ -139,7 +139,7 @@
           <span class="status-dot" id="healthDot"></span>
           <span id="healthValue">CACHED PROOF</span>
         </div>
-        <div class="telemetry-sub" id="healthDetail">3 verified Base Mainnet USDC receipts</div>
+        <div class="telemetry-sub" id="healthDetail">3 Uniswap self-swaps (ETH→USDC) — not x402 settlements</div>
       </div>
     </div>
 
@@ -331,7 +331,7 @@ and only move after a second, explicit USDC authorization.</pre>
     let markSource = 'Published desk marks';
     let gatewayUrl = '';
     let health = 'cached';
-    let healthDetail = '3 verified Base Mainnet USDC receipts';
+    let healthDetail = '3 Uniswap self-swaps (ETH→USDC) — not x402 settlements';
     let endpoint = '/stock-brief';
     let steps = ['active', 'idle', 'idle', 'idle'];
     let log = CONFIG.INITIAL_LOG;
@@ -765,7 +765,7 @@ and only move after a second, explicit USDC authorization.</pre>
 
     function onCachedMode() {
       gatewayUrl = ''; gatewayInput.value = '';
-      health = 'cached'; healthDetail = '3 verified Base Mainnet USDC receipts'; updateHealthDisplay();
+      health = 'cached'; healthDetail = '3 Uniswap self-swaps (ETH→USDC) — not x402 settlements'; updateHealthDisplay();
       marks = [...CONFIG.DESK_MARKS]; markSource = 'Published desk marks'; markSourceEl.textContent = markSource; setSourcePills('desk'); renderTable();
       resetHandshake();
     }
