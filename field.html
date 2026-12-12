@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>B20 Watchtower — Basis Field</title>
+  <meta name="description" content="Observation-only basis field for Base tokenized stocks: premium physics, NAV-age orbits, 90s free cache, zero paid x402 calls." />
+  <style>
+    :root {
+      --bg: #05060a;
+      --panel: #0c0f16;
+      --fg: #e8eef9;
+      --muted: #7a8499;
+      --line: #1c2436;
+      --rich: #3d9cff;
+      --cheap: #e8a05c;
+      --ok: #3dffc0;
+      --warn: #ff6b6b;
+      --font: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--fg); font-family: var(--font); }
+    body {
+      background:
+        radial-gradient(1200px 600px at 50% -10%, #12203a 0%, transparent 55%),
+        radial-gradient(800px 400px at 80% 100%, #1a1208 0%, transparent 50%),
+        var(--bg);
+    }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center;
+      justify-content: space-between; padding: 18px 20px 8px; border-bottom: 1px solid var(--line);
+    }
+    h1 { margin: 0; font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; }
+    h1 span { color: var(--ok); }
+    .meta { font-size: 11px; color: var(--muted); max-width: 42rem; line-height: 1.45; }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px;
+      font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
+    }
+    .pill.on { color: var(--ok); border-color: #1d5c48; background: #0a1f18; }
+    .pill.warn { color: var(--cheap); border-color: #5c4018; background: #1a1208; }
+    main {
+      display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.8fr);
+      gap: 16px; padding: 16px 20px 28px; max-width: 1280px; margin: 0 auto;
+    }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    .stage {
+      position: relative; background: linear-gradient(180deg, #0a0e18, #07090f);
+      border: 1px solid var(--line); border-radius: 16px; overflow: hidden; min-height: 420px;
+      box-shadow: inset 0 0 80px #0008;
+    }
+    canvas { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; }
+    .hud {
+      position: absolute; left: 14px; top: 14px; right: 14px;
+      display: flex; justify-content: space-between; gap: 10px; pointer-events: none;
+      font-size: 11px; color: var(--muted);
+    }
+    .hud strong { color: var(--fg); font-weight: 600; }
+    .side { display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+    .row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 6px 0; border-bottom: 1px solid #121722; }
+    .row:last-child { border-bottom: 0; }
+    .bps-rich { color: var(--rich); }
+    .bps-cheap { color: var(--cheap); }
+    .bps-flat { color: var(--muted); }
+    button {
+      appearance: none; border: 1px solid var(--line); background: #101624; color: var(--fg);
+      border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 12px; cursor: pointer;
+    }
+    button:hover { border-color: #2a3858; }
+    button.primary { border-color: #1d5c48; background: #0c1f18; color: var(--ok); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    pre {
+      margin: 0; max-height: 180px; overflow: auto; font-size: 10px; line-height: 1.4;
+      color: #9fb0d0; white-space: pre-wrap; word-break: break-word;
+    }
+    footer { padding: 0 20px 24px; font-size: 11px; color: var(--muted); max-width: 1280px; margin: 0 auto; }
+    a { color: var(--rich); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>B20 · <span>Basis Field</span></h1>
+      <p class="meta">First free-path desk that treats tokenized-stock premium as a physical field: charge = basis points, orbit = NAV age, sweep = regime clock. Observation-only. 90s cache. No wallet. No paid x402 routes.</p>
+    </div>
+    <div class="pills">
+      <span class="pill on" id="pillMode">FIELD IDLE</span>
+      <span class="pill" id="pillCache">CACHE —</span>
+      <span class="pill" id="pillRegime">REGIME —</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="stage">
+      <div class="hud">
+        <div>select · drag orbit<br /><strong id="hudPick">—</strong></div>
+        <div style="text-align:right">median NAV age<br /><strong id="hudAge">—</strong></div>
+      </div>
+      <canvas id="field" width="900" height="560" aria-label="B20 basis field"></canvas>
+    </section>
+
+    <aside class="side">
+      <div class="card">
+        <h2>Focus</h2>
+        <div class="row"><span>Ticker</span><strong id="fTicker">—</strong></div>
+        <div class="row"><span>AMM mid</span><span id="fDex">—</span></div>
+        <div class="row"><span>Chainlink NAV</span><span id="fNav">—</span></div>
+        <div class="row"><span>Basis</span><span id="fBps">—</span></div>
+        <div class="row"><span>NAV age</span><span id="fAge">—</span></div>
+        <div class="row"><span>Velocity</span><span id="fVel">—</span></div>
+      </div>
+      <div class="card">
+        <h2>Board</h2>
+        <div id="boardRows"></div>
+      </div>
+      <div class="card">
+        <h2>Controls</h2>
+        <div class="actions">
+          <button class="primary" id="btnRefresh" type="button">Refresh free board</button>
+          <button id="btnExport" type="button">Export agent JSON</button>
+          <button id="btnDesk" type="button" onclick="location.href='./index.html'">Back to matrix</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Agent manifest</h2>
+        <pre id="manifest">awaiting free board…</pre>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    Perimeter: read-only analysis · zero B20 exposure · free catalog only · x402 stays on the matrix page in cached-receipts mode.
+    Live site: <a href="https://kenziedadon.github.io/b20-watchtower-dapp/">kenziedadon.github.io/b20-watchtower-dapp</a>
+  </footer>
+
+  <script>
+    const CORE = [
+      { symbol: 'NVDAc', ticker: 'NVDA.b', address: '0xb20000000000000000000078ee7ce2fE4908108C' },
+      { symbol: 'AAPLc', ticker: 'AAPL.b', address: '0xb200000000000000000000C2e324d24d7eEcd1fb' },
+      { symbol: 'MSFTc', ticker: 'MSFT.b', address: '0xB200000000000000000000Ab99cFa739E253872B' },
+      { symbol: 'GOOGLc', ticker: 'GOOGL.b', address: '0xb2000000000000000000002D0BA3164cc74f58B7' },
+      { symbol: 'AMZNc', ticker: 'AMZN.b', address: '0xb200000000000000000000d9192b6B456483C2E8' },
+      { symbol: 'METAc', ticker: 'META.b', address: '0xb2000000000000000000008bC8786B856E61707C' },
+      { symbol: 'TSLAc', ticker: 'TSLA.b', address: '0xb2000000000000000000001e800a7f5189430cD0' },
+      { symbol: 'MSTRc', ticker: 'MSTR.b', address: '0xb2000000000000000000004884b426556b92883d' },
+      { symbol: 'SNDKc', ticker: 'SNDK.b', address: '0xb200000000000000000000397293Cb8cda9a10c5' },
+      { symbol: 'SPCXc', ticker: 'SPCX.b', address: '0xb2000000000000000000007b9fcbd005511aCBd5' },
+    ];
+    const TTL = 90_000;
+    const CACHE_KEY = 'b20w.field.v1';
+    const CACHE_AT = 'b20w.field.at.v1';
+    const TRACE_KEY = 'b20w.field.trace.v1';
+
+    const canvas = document.getElementById('field');
+    const ctx = canvas.getContext('2d');
+    let nodes = [];
+    let selected = null;
+    let sweep = 0;
+    let source = 'idle';
+    let lastFetch = 0;
+    let pointer = { x: 0, y: 0, down: false };
+
+    function bpsOf(n) {
+      if (!n || !Number.isFinite(n.dex) || !Number.isFinite(n.nav) || n.nav <= 0) return null;
+      return ((n.dex - n.nav) / n.nav) * 10000;
+    }
+    function ageSec(iso) {
+      if (!iso) return null;
+      const t = Date.parse(iso);
+      if (!Number.isFinite(t)) return null;
+      return Math.max(0, (Date.now() - t) / 1000);
+    }
+    function fmtPx(n) {
+      return Number.isFinite(n) ? n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—';
+    }
+    function fmtBps(b) {
+      if (!Number.isFinite(b)) return '—';
+      const s = (b >= 0 ? '+' : '') + b.toFixed(0) + ' bp';
+      return s;
+    }
+    function fmtAge(s) {
+      if (!Number.isFinite(s)) return '—';
+      if (s < 120) return Math.round(s) + 's';
+      if (s < 3600) return (s / 60).toFixed(1) + 'm';
+      return (s / 3600).toFixed(1) + 'h';
+    }
+
+    function readCache() {
+      try {
+        const at = Number(sessionStorage.getItem(CACHE_AT) || 0);
+        if (!at || Date.now() - at >= TTL) return null;
+        const raw = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
+        if (!raw || !Array.isArray(raw.nodes)) return null;
+        lastFetch = at;
+        return raw;
+      } catch { return null; }
+    }
+    function writeCache(payload) {
+      try {
+        const at = Date.now();
+        lastFetch = at;
+        sessionStorage.setItem(CACHE_AT, String(at));
+        sessionStorage.setItem(CACHE_KEY, JSON.stringify(payload));
+      } catch {}
+    }
+    function pushTrace(snapshot) {
+      try {
+        const prev = JSON.parse(sessionStorage.getItem(TRACE_KEY) || '[]');
+        prev.push({ t: Date.now(), rows: snapshot.map(n => ({ ticker: n.ticker, bps: bpsOf(n) })) });
+        while (prev.length > 24) prev.shift();
+        sessionStorage.setItem(TRACE_KEY, JSON.stringify(prev));
+      } catch {}
+    }
+    function velocity(ticker) {
+      try {
+        const prev = JSON.parse(sessionStorage.getItem(TRACE_KEY) || '[]');
+        if (prev.length < 2) return null;
+        const a = prev[prev.length - 2].rows.find(r => r.ticker === ticker);
+        const b = prev[prev.length - 1].rows.find(r => r.ticker === ticker);
+        if (!a || !b || !Number.isFinite(a.bps) || !Number.isFinite(b.bps)) return null;
+        return b.bps - a.bps;
+      } catch { return null; }
+    }
+
+    async function fetchBoard() {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 12000);
+      try {
+        const addrList = CORE.map(c => c.address).join(',');
+        const [navRes, dexRes] = await Promise.all([
+          fetch('https://api.coinbase.com/v1/tokenized-stocks?page_size=500&include_zero_supply=true', {
+            headers: { Accept: 'application/json' }, signal: ctrl.signal,
+          }),
+          fetch('https://api.dexscreener.com/tokens/v1/base/' + addrList, {
+            headers: { Accept: 'application/json' }, signal: ctrl.signal,
+          }).catch(() => null),
+        ]);
+        if (!navRes.ok) throw new Error('catalog HTTP ' + navRes.status);
+        const navBody = await navRes.json();
+        const bySym = new Map();
+        for (const t of navBody.tokens || []) if (t && t.symbol) bySym.set(t.symbol, t);
+
+        const byAddr = new Map();
+        if (dexRes && dexRes.ok) {
+          const dexBody = await dexRes.json();
+          for (const p of Array.isArray(dexBody) ? dexBody : []) {
+            const addr = ((p.baseToken && p.baseToken.address) || '').toLowerCase();
+            if (!addr) continue;
+            const liq = Number(p.liquidity && p.liquidity.usd) || 0;
+            const prev = byAddr.get(addr);
+            if (prev && prev.liq >= liq) continue;
+            byAddr.set(addr, { liq, amm: Number(p.priceUsd) });
+          }
+        }
+
+        const out = [];
+        for (const core of CORE) {
+          const n = bySym.get(core.symbol);
+          const d = byAddr.get(core.address.toLowerCase());
+          const nav = n && Number(n.nav_price);
+          const dex = d && Number(d.amm);
+          const navAt = n && n.nav_price_updated_at;
+          if (!Number.isFinite(nav) || nav <= 0) continue;
+          out.push({
+            ticker: core.ticker,
+            symbol: core.symbol,
+            address: core.address,
+            nav,
+            dex: Number.isFinite(dex) ? dex : null,
+            navAt,
+            age: ageSec(navAt),
+          });
+        }
+        if (!out.length) throw new Error('empty board');
+        return { nodes: out, source: byAddr.size ? 'free catalog + pool mid' : 'NAV-only (pool mid blocked)' };
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function layoutNodes(list) {
+      const cx = viewW / 2;
+      const cy = viewH / 2 + 10;
+      const n = list.length || 1;
+      return list.map((row, i) => {
+        const bps = bpsOf(row);
+        const age = Number.isFinite(row.age) ? row.age : 3600;
+        const radius = 90 + Math.min(150, (age / 3600) * 90) + (Number.isFinite(bps) ? Math.min(70, Math.abs(bps) / 4) : 20);
+        const ang = -Math.PI / 2 + (i / n) * Math.PI * 2;
+        return {
+          ...row,
+          bps,
+          ang,
+          radius,
+          x: cx + Math.cos(ang) * radius,
+          y: cy + Math.sin(ang) * radius,
+          phase: Math.random() * Math.PI * 2,
+        };
+      });
+    }
+
+    function setPills() {
+      const mode = document.getElementById('pillMode');
+      const cache = document.getElementById('pillCache');
+      const regime = document.getElementById('pillRegime');
+      mode.textContent = source.toUpperCase();
+      mode.className = 'pill on';
+      if (lastFetch) {
+        const age = Date.now() - lastFetch;
+        cache.textContent = age < TTL ? `CACHE ${Math.round((TTL - age) / 1000)}s` : 'CACHE STALE';
+        cache.className = age < TTL ? 'pill on' : 'pill warn';
+      }
+      const ages = nodes.map(n => n.age).filter(Number.isFinite);
+      const med = ages.length ? ages.slice().sort((a, b) => a - b)[Math.floor(ages.length / 2)] : null;
+      document.getElementById('hudAge').textContent = fmtAge(med);
+      if (med == null) { regime.textContent = 'REGIME —'; regime.className = 'pill'; }
+      else if (med > 20 * 60) { regime.textContent = 'STALE NAV WINDOW'; regime.className = 'pill warn'; }
+      else { regime.textContent = 'FRESH NAV'; regime.className = 'pill on'; }
+    }
+
+    function renderBoard() {
+      const host = document.getElementById('boardRows');
+      const sorted = nodes.slice().sort((a, b) => Math.abs(b.bps || 0) - Math.abs(a.bps || 0));
+      host.innerHTML = sorted.map(n => {
+        const cls = !Number.isFinite(n.bps) ? 'bps-flat' : n.bps > 15 ? 'bps-rich' : n.bps < -15 ? 'bps-cheap' : 'bps-flat';
+        return `<div class="row" data-ticker="${n.ticker}" style="cursor:pointer"><span>${n.ticker}</span><span class="${cls}">${fmtBps(n.bps)}</span></div>`;
+      }).join('');
+      host.querySelectorAll('[data-ticker]').forEach(el => {
+        el.addEventListener('click', () => {
+          selected = el.getAttribute('data-ticker');
+          updateFocus();
+        });
+      });
+    }
+
+    function updateFocus() {
+      const n = nodes.find(x => x.ticker === selected) || nodes[0];
+      if (!n) return;
+      selected = n.ticker;
+      document.getElementById('hudPick').textContent = n.ticker;
+      document.getElementById('fTicker').textContent = n.ticker;
+      document.getElementById('fDex').textContent = n.dex == null ? 'unavailable' : fmtPx(n.dex);
+      document.getElementById('fNav').textContent = fmtPx(n.nav);
+      const bpsEl = document.getElementById('fBps');
+      bpsEl.textContent = fmtBps(n.bps);
+      bpsEl.className = !Number.isFinite(n.bps) ? 'bps-flat' : n.bps > 0 ? 'bps-rich' : n.bps < 0 ? 'bps-cheap' : 'bps-flat';
+      document.getElementById('fAge').textContent = fmtAge(n.age);
+      const vel = velocity(n.ticker);
+      document.getElementById('fVel').textContent = vel == null ? 'need 2 samples' : ((vel >= 0 ? '+' : '') + vel.toFixed(1) + ' bp / tick');
+      document.getElementById('manifest').textContent = JSON.stringify({
+        agent: 'B20 Watchtower Basis Field',
+        perimeter: 'observation-only',
+        source,
+        scannedAt: new Date(lastFetch || Date.now()).toISOString(),
+        cacheTtlSec: TTL / 1000,
+        selected: n.ticker,
+        board: nodes.map(x => ({
+          ticker: x.ticker,
+          nav: x.nav,
+          dex: x.dex,
+          bps: x.bps,
+          navAgeSec: x.age,
+        })),
+      }, null, 2);
+    }
+
+    function draw() {
+      const w = viewW, h = viewH;
+      ctx.clearRect(0, 0, w, h);
+      const cx = w / 2, cy = h / 2 + 10;
+
+      // soft grid
+      ctx.strokeStyle = '#121826';
+      ctx.lineWidth = 1;
+      for (let r = 80; r <= 260; r += 60) {
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // regime sweep — slower when NAV is stale
+      const ages = nodes.map(n => n.age).filter(Number.isFinite);
+      const med = ages.length ? ages.slice().sort((a, b) => a - b)[Math.floor(ages.length / 2)] : 0;
+      const speed = med > 20 * 60 ? 0.008 : 0.018;
+      sweep = (sweep + speed) % (Math.PI * 2);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(sweep);
+      const g = ctx.createRadialGradient(0, 0, 20, 0, 0, 280);
+      g.addColorStop(0, 'rgba(61,255,192,0.00)');
+      g.addColorStop(0.5, 'rgba(61,156,255,0.05)');
+      g.addColorStop(1, 'rgba(61,156,255,0.00)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 280, -0.35, 0.35);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // parity well
+      ctx.beginPath();
+      ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+      ctx.fillStyle = '#0d1522';
+      ctx.fill();
+      ctx.strokeStyle = '#2a3a58';
+      ctx.stroke();
+      ctx.fillStyle = '#7a8499';
+      ctx.font = '10px ' + getComputedStyle(document.body).fontFamily;
+      ctx.textAlign = 'center';
+      ctx.fillText('NAV', cx, cy + 3);
+
+      for (const n of nodes) {
+        const pulse = 1 + 0.04 * Math.sin(performance.now() / 400 + n.phase);
+        const r = 8 + (Number.isFinite(n.bps) ? Math.min(14, Math.abs(n.bps) / 20) : 4);
+        const color = !Number.isFinite(n.bps) ? '#7a8499' : n.bps > 15 ? '#3d9cff' : n.bps < -15 ? '#e8a05c' : '#9fb0d0';
+        // tether
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(n.x, n.y);
+        ctx.strokeStyle = 'rgba(40,55,85,0.55)';
+        ctx.stroke();
+        // body
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, r * pulse, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.globalAlpha = selected === n.ticker ? 1 : 0.85;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        if (selected === n.ticker) {
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, r * pulse + 6, 0, Math.PI * 2);
+          ctx.strokeStyle = color;
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#c9d4ea';
+        ctx.font = '11px ' + getComputedStyle(document.body).fontFamily;
+        ctx.textAlign = 'center';
+        ctx.fillText(n.ticker.replace('.b', ''), n.x, n.y - r * pulse - 8);
+      }
+      requestAnimationFrame(draw);
+    }
+
+    function hitTest(x, y) {
+      let best = null, bestD = 22;
+      for (const n of nodes) {
+        const d = Math.hypot(n.x - x, n.y - y);
+        if (d < bestD) { bestD = d; best = n; }
+      }
+      return best;
+    }
+
+    let viewW = 900, viewH = 560;
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      const ratio = Math.min(2, window.devicePixelRatio || 1);
+      viewW = Math.max(320, Math.floor(rect.width));
+      viewH = Math.max(360, Math.floor(viewW * 0.62));
+      canvas.width = Math.floor(viewW * ratio);
+      canvas.height = Math.floor(viewH * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      canvas.style.height = viewH + 'px';
+      const raw = nodes.map(({ ticker, symbol, address, nav, dex, navAt, age, bps, phase }) =>
+        ({ ticker, symbol, address, nav, dex, navAt, age, bps, phase }));
+      nodes = layoutNodes(raw);
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left);
+      const y = (e.clientY - rect.top);
+      const hit = hitTest(x, y);
+      if (hit) { selected = hit.ticker; updateFocus(); }
+    });
+
+    async function load(force) {
+      const cached = readCache();
+      if (!force && cached) {
+        source = cached.source + ' · session';
+        nodes = layoutNodes(cached.nodes);
+        resize();
+        setPills();
+        renderBoard();
+        updateFocus();
+        return;
+      }
+      if (!force && lastFetch && Date.now() - lastFetch < TTL) return;
+      document.getElementById('pillMode').textContent = 'SCANNING';
+      try {
+        const board = await fetchBoard();
+        source = board.source;
+        nodes = layoutNodes(board.nodes);
+        writeCache({ source, nodes: board.nodes });
+        pushTrace(board.nodes);
+        resize();
+        setPills();
+        renderBoard();
+        if (!selected && nodes[0]) selected = nodes[0].ticker;
+        updateFocus();
+      } catch (err) {
+        source = 'fallback desk';
+        document.getElementById('pillMode').textContent = 'FALLBACK';
+        document.getElementById('pillMode').className = 'pill warn';
+        console.warn('[b20 field]', err && err.message ? err.message : err);
+        // NAV-only static seeds so the field never blanks
+        const seed = CORE.map((c, i) => ({
+          ticker: c.ticker, symbol: c.symbol, address: c.address,
+          nav: 100 + i * 17, dex: null, navAt: null, age: 3600 + i * 120,
+        }));
+        nodes = layoutNodes(seed);
+        resize();
+        renderBoard();
+        updateFocus();
+      }
+    }
+
+    document.getElementById('btnRefresh').addEventListener('click', () => load(true));
+    document.getElementById('btnExport').addEventListener('click', () => {
+      updateFocus();
+      const blob = new Blob([document.getElementById('manifest').textContent], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'b20-basis-field-manifest.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    window.addEventListener('resize', () => { resize(); });
+    resize();
+    draw();
+    load(false);
+  </script>
+</body>
+</html>
