@@ -1,3 +1,14 @@
 {
-  "presets": ["@babel/preset-typescript"]
+  "presets": ["@babel/preset-typescript"],
+  "plugins": [
+    [
+      "module-resolver",
+      {
+        "root": ["./src"],
+        "alias": {
+          "@/lib/b20": "./lib/b20"
+        }
+      }
+    ]
+  ]
 }

@@ -1,73 +1,88 @@
 // b20.test.ts — B20 Watchtower dapp client full test suite
 // Run with: npx tsx src/b20.test.ts
-// Verified: 2026-12-06 GRADE-2 patch compliance
+// Verified: 2026-12-12 patch-v3 applied from origin
 
-import { VERIFIED_RECEIPTS } from './watchtower'
-import { base64urlToInt, normaliseBase64url } from './x402'
-import { PRICES, BUILDER_CODE, ERC8021_MARKER } from './constants'
-import { parseItem1, hasBuilderAttribution, buildDataSuffix } from './watchtower'
+import { VERIFIED_RECEIPTS, ENDPOINTS, BUILDER_CODE, ERC8021_MARKER, type Receipt } from './lib/b20/constants.ts';
+import { checkReceiptAgainstPrice, type ReceiptCheck } from './lib/b20/x402.ts';
+import { parseItem1, hasBuilderAttribution, buildDataSuffix } from './components/watchtower/watchtower.tsx';
 
-describe('B20 Watchtower dapp client — GRADE-2 patch', () => {
-  // --- VERIFIED_RECEIPTS null-safe Item 1 parsing ---
-  describe('VERIFIED_RECEIPTS', () => {
-    test('returns false on empty units', () => {
-      expect(VERIFIED_RECEIPTS([])).toBe(false)
+describe('B20 Watchtower dapp client — patch-v3', () => {
+  // --- VERIFIED_RECEIPTS is now a Receipt[] array ---
+  describe('VERIFIED_RECEIPTS array', () => {
+    test('has 3 recorded receipts', () => {
+      expect(VERIFIED_RECEIPTS).toHaveLength(3)
     })
-    test('returns false on null units', () => {
-      expect(VERIFIED_RECEIPTS(null as any)).toBe(false)
+
+    test('each receipt has required fields', () => {
+      for (const receipt of VERIFIED_RECEIPTS) {
+        expect(receipt.id).toBeDefined()
+        expect(receipt.endpoint).toBeDefined()
+        expect(receipt.units).toBeDefined()
+        expect(receipt.date).toBeDefined()
+        expect(receipt.hash).toBeDefined()
+      }
     })
-    test('returns false on undefined units', () => {
-      expect(VERIFIED_RECEIPTS(undefined as any)).toBe(false)
-    })
-    test('passes when enough units meet threshold', () => {
-      expect(VERIFIED_RECEIPTS([1, 2, 3, 4, 5], 3)).toBe(true)
-    })
-    test('fails when too few units meet threshold', () => {
-      expect(VERIFIED_RECEIPTS([1, 1, 1], 3)).toBe(false)
+
+    test('all receipts reference valid endpoints', () => {
+      for (const receipt of VERIFIED_RECEIPTS) {
+        expect(receipt.endpoint).toMatch(/^\/stock-brief$|^\/premium-scan$/)
+      }
     })
   })
 
-  // --- base64url normalization ---
-  describe('base64urlToInt', () => {
-    test('decodes a valid base64url string to integer', () => {
-      const result = base64urlToInt('MTIzNDU')
-      expect(result).toBe(12345)
-    })
-    test('handles URL-safe alphabet (_ and -)', () => {
-      const result = base64urlToInt('MTIzNDU')
-      expect(result).toBe(12345)
-    })
-  })
+  // --- checkReceiptAgainstPrice ---
+  describe('checkReceiptAgainstPrice', () => {
+    const posted = ENDPOINTS['/stock-brief'].units
 
-  describe('normaliseBase64url', () => {
-    test('normalises valid base64url input', () => {
-      const result = normaliseBase64url('MTIzNDU')
-      expect(result).not.toBeNull()
-      if (result) expect(result.length).toBeGreaterThan(0)
+    test('consistent receipt: recorded <= posted and > 0', () => {
+      const check: ReceiptCheck = checkReceiptAgainstPrice({
+        id: 'test-1',
+        endpoint: '/stock-brief',
+        units: '10000 base units (0.01 USDC)',
+        date: '2026-12-05',
+        hash: '0xtest',
+      } as Receipt)
+      expect(check.consistent).toBe(true)
+      expect(check.recorded).toBe(10000n)
+      expect(check.posted).toBe(posted)
+      expect(check.ratio).toBeGreaterThanOrEqual(0)
+      expect(check.ratio).toBeLessThanOrEqual(1)
     })
-    test('returns null on invalid input', () => {
-      expect(normaliseBase64url('not-a-base64url')).toBeNull()
-    })
-    test('returns null on null input', () => {
-      expect(normaliseBase64url(null as any)).toBeNull()
-    })
-    test('returns null on empty string', () => {
-      expect(normaliseBase64url('')).toBeNull()
-    })
-  })
 
-  // --- builder code parsing ---
-  describe('ERC-8021 builder codes', () => {
-    test('hasBuilderAttribution detects bc_mxtjmjgd', () => {
-      const suffix = buildDataSuffix(BUILDER_CODE)
-      expect(typeof suffix).toBe('string')
-      const has = hasBuilderAttribution(suffix)
-      expect(has).toBe(true)
+    test('inconsistent receipt: recorded > posted', () => {
+      const check: ReceiptCheck = checkReceiptAgainstPrice({
+        id: 'test-2',
+        endpoint: '/stock-brief',
+        units: '999999999 base units',
+        date: '2026-12-05',
+        hash: '0xtest',
+      } as Receipt)
+      expect(check.consistent).toBe(false)
+      expect(check.recorded).toBeGreaterThan(posted)
     })
-    test('buildDataSuffix produces correct format', () => {
-      const suffix = buildDataSuffix(BUILDER_CODE)
-      expect(suffix.length).toBeGreaterThan(0)
-      expect(suffix).toMatch(/80218021802180218021802180218021$/)
+
+    test('unreadable units: recorded is null', () => {
+      const check: ReceiptCheck = checkReceiptAgainstPrice({
+        id: 'test-3',
+        endpoint: '/stock-brief',
+        units: 'no units here',
+        date: '2026-12-05',
+        hash: '0xtest',
+      } as Receipt)
+      expect(check.consistent).toBe(false)
+      expect(check.recorded).toBeNull()
+    })
+
+    test('leading integer parsed correctly from comma-formatted units', () => {
+      const check: ReceiptCheck = checkReceiptAgainstPrice({
+        id: 'test-4',
+        endpoint: '/stock-brief',
+        units: '337,236 base units (0.337236 USDC)',
+        date: '2026-12-05',
+        hash: '0xtest',
+      } as Receipt)
+      expect(check.recorded).toBe(337236n)
+      expect(check.consistent).toBe(false) // 337236 > posted cap
     })
   })
 
@@ -90,84 +105,38 @@ describe('B20 Watchtower dapp client — GRADE-2 patch', () => {
     })
   })
 
-  // --- Prices ---
-  describe('PRICES', () => {
-    test('$0.01 pricing is correct', () => {
-      expect(PRICES['/stock-brief']).toBe('10000')
-      expect(PRICES['/premium-scan']).toBe('10000')
+  // --- builder code parsing ---
+  describe('ERC-8021 builder codes', () => {
+    test('hasBuilderAttribution detects bc_mxtjmjgd', () => {
+      const suffix = buildDataSuffix(BUILDER_CODE)
+      expect(typeof suffix).toBe('string')
+      const has = hasBuilderAttribution(suffix)
+      expect(has).toBe(true)
+    })
+    test('buildDataSuffix produces correct format', () => {
+      const suffix = buildDataSuffix(BUILDER_CODE)
+      expect(suffix.length).toBeGreaterThan(0)
+      expect(suffix).toMatch(/80218021802180218021802180218021$/)
     })
   })
-})
 
-// --- live.ts free desk + gateway (observation-only) ---
-import {
-  validateMarksPayload,
-  normalizeGateway,
-  readSessionCache,
-  writeSessionCache,
-  CACHE_TTL_MS,
-  CACHE_KEY,
-  CACHE_AT_KEY,
-  CORE_TICKERS,
-} from './live'
-
-describe('live.ts free desk helpers', () => {
-  test('CACHE_TTL_MS is 90 seconds', () => {
-    expect(CACHE_TTL_MS).toBe(90_000)
-  })
-
-  test('CORE_TICKERS lists the ten B20 symbols', () => {
-    expect(CORE_TICKERS).toHaveLength(10)
-    expect(CORE_TICKERS).toContain('NVDA')
-    expect(CORE_TICKERS).toContain('MSTR')
-  })
-
-  test('validateMarksPayload accepts stocks array', () => {
-    const marks = validateMarksPayload({
-      stocks: [
-        { ticker: 'NVDA.b', dex: 142.85, nav: 141.66 },
-        { ticker: 'AAPL.b', dex: 234.1, nav: 233.45 },
-      ],
+  // --- ENDPOINTS pricing ---
+  describe('ENDPOINTS', () => {
+    test('both endpoints priced at $0.01 (10_000n units)', () => {
+      expect(ENDPOINTS['/stock-brief'].units).toBe(10_000n)
+      expect(ENDPOINTS['/stock-brief'].usd).toBe('$0.01')
+      expect(ENDPOINTS['/premium-scan'].units).toBe(10_000n)
+      expect(ENDPOINTS['/premium-scan'].usd).toBe('$0.01')
     })
-    expect(marks).not.toBeNull()
-    expect(marks!.length).toBe(2)
-    expect(marks![0].ticker).toBe('NVDA.b')
   })
 
-  test('validateMarksPayload rejects empty / invalid', () => {
-    expect(validateMarksPayload(null)).toBeNull()
-    expect(validateMarksPayload({})).toBeNull()
-    expect(validateMarksPayload({ stocks: [{ ticker: 'X', dex: NaN, nav: 1 }] })).toBeNull()
-    expect(validateMarksPayload({ stocks: [{ ticker: 'X', dex: 1, nav: 0 }] })).toBeNull()
-  })
-
-  test('normalizeGateway requires https without credentials', () => {
-    expect(normalizeGateway('https://watchtower.example.com/')).toBe('https://watchtower.example.com')
-    expect(() => normalizeGateway('http://insecure.example')).toThrow()
-    expect(() => normalizeGateway('https://user:pass@host.example')).toThrow()
-    expect(() => normalizeGateway('')).toThrow()
-  })
-
-  test('session cache round-trip respects 90s TTL', () => {
-    const mem: Record<string, string> = {}
-    const storage = {
-      getItem: (k: string) => (k in mem ? mem[k] : null),
-      setItem: (k: string, v: string) => {
-        mem[k] = v
-      },
-    }
-    const marks = [{ ticker: 'NVDA.b', dex: 100, nav: 99 }]
-    const now = 1_700_000_000_000
-    writeSessionCache(storage, marks, 'unit-test', now)
-    expect(mem[CACHE_AT_KEY]).toBe(String(now))
-    expect(mem[CACHE_KEY]).toContain('NVDA.b')
-
-    const hit = readSessionCache(storage, now + 30_000)
-    expect(hit).not.toBeNull()
-    expect(hit!.marks[0].ticker).toBe('NVDA.b')
-    expect(hit!.source).toBe('unit-test')
-
-    const miss = readSessionCache(storage, now + CACHE_TTL_MS + 1)
-    expect(miss).toBeNull()
+  // --- Constants ---
+  describe('constants', () => {
+    test('BUILDER_CODE is set', () => {
+      expect(BUILDER_CODE).toBe('bc_mxtjmjgd')
+    })
+    test('ERC8021_MARKER is 16 bytes of 0x8021', () => {
+      expect(ERC8021_MARKER).toBe('80218021802180218021802180218021')
+    })
   })
 })

@@ -4,6 +4,10 @@
     "target": "ES2022",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
+    "baseUrl": ".",
+    "paths": {
+      "@/lib/b20/*": ["src/lib/b20/*"]
+    },
     "outDir": "dist",
     "rootDir": "src",
     "strict": true,
@@ -13,7 +17,8 @@
     "declaration": true,
     "sourceMap": true,
     "noUnusedLocals": false,
-    "noUnusedParameters": false
+    "noUnusedParameters": false,
+    "allowImportingTsExtensions": true
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"]
 }
