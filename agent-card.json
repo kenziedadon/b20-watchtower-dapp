@@ -7,7 +7,7 @@
     {
       "name": "web",
       "endpoint": "https://kenziedadon.github.io/b20-watchtower-dapp/",
-      "version": "1",
+      "version": "2",
       "description": "Public B20 Watchtower dashboard: live premium/discount board for all 10 B20 tokenized stocks versus Chainlink NAV, with gateway health and snapshot freshness."
     },
     {
@@ -26,6 +26,11 @@
       "name": "farcaster",
       "endpoint": "https://farcaster.xyz/kenzodadon",
       "description": "Operator profile for B20 Watchtower on Farcaster (@kenzodadon): build-in-public updates and premium/discount snapshots."
+    },
+    {
+      "name": "moltbook",
+      "endpoint": "https://www.moltbook.com/u/kenzonium",
+      "description": "Agent profile for B20 Watchtower on Moltbook (u/kenzonium): research receipts and premium/discount telemetry. Heartbeat: 30-min cadence via cron."
     }
   ],
   "x402Support": true,
