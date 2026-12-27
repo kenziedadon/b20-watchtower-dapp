@@ -50,7 +50,16 @@
     td .kind { color: var(--accent); }
     footer { margin-top: 20px; font-size: 12px; color: var(--muted); font-family: var(--font-mono); }
     footer a { color: var(--muted); }
-    @media (max-width: 560px) { .grid { gap: 4px; } .plot { font-size: 9px; } body { padding: 14px; } }
+    .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    @media (max-width: 560px) {
+      .grid { gap: 3px; }
+      .plot { font-size: 8px; }
+      body { padding: 10px; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      table { font-size: 11px; }
+      th, td { padding: 6px 6px; }
+      .telemetry-value { font-size: 18px; }
+    }
   </style>
 </head>
 <body>
@@ -80,10 +89,12 @@
 
     <div class="panel">
       <div class="telemetry-label">Citizen roster</div>
+      <div class="table-scroll">
       <table>
         <thead><tr><th>#</th><th>Plot (row,col)</th><th>Kind</th><th>Agent</th><th>Owner</th><th>Claimed (UTC)</th></tr></thead>
         <tbody id="roster"><tr><td colspan="6" style="color:var(--muted)">loading…</td></tr></tbody>
       </table>
+      </div>
     </div>
 
     <footer>
@@ -93,16 +104,14 @@
   </div>
 
   <script>
-    // ===== CONFIG (overridable via ?gate=https://…/ query param) =====
-    var DEFAULT_GATE = 'https://mckenzie-thinkpad-t450.tail294ad6.ts.net';
+    // ===== CONFIG =====
+    // SECURITY: the gate is pinned at build time. A ?gate= query override was
+    // deliberately removed — this panel renders on the same origin family as
+    // the watchtower UI where wallet signing happens, and a shareable link
+    // that redirects its data source would let a crafted URL feed the panel
+    // attacker-chosen registry data (and use the page as a request beacon).
+    var GATE = 'https://mckenzie-thinkpad-t450.tail294ad6.ts.net';
     var REFRESH_MS = 60_000;
-    var GATE = (function () {
-      try {
-        var q = new URLSearchParams(location.search).get('gate');
-        if (q && q.startsWith('https://')) return q.replace(/\/+$/, '');
-      } catch (e) {}
-      return DEFAULT_GATE;
-    })();
 
     // ===== EMBEDDED FALLBACK (snapshot 2026-12-27 — used when CORS/network blocks the gate) =====
     var FALLBACK = {
@@ -152,15 +161,18 @@
       el('statGrid').textContent = size + '×' + size;
 
       var roster = el('roster');
-      var citizens = (d.plots || []).filter(function (p) { return p && p.citizen; }).map(function (p) { return p.citizen; });
-      if (!citizens.length) {
+      // Row coordinates come from the PLOT entry, not the citizen record —
+      // citizen objects (and the embedded fallback) may omit row/col/plot.
+      var rows = (d.plots || []).filter(function (p) { return p && p.citizen; }).map(function (p) {
+        var c = p.citizen;
+        return '<tr><td>' + (c.id != null ? c.id : '—') + '</td><td>' + p.plot + ' (' + p.row + ',' + p.col + ')</td>' +
+          '<td><span class="kind">' + escapeHtml(c.kind || '?') + '</span></td><td>' + escapeHtml(c.agent_name || '?') + '</td>' +
+          '<td>' + escapeHtml(c.owner_x || '—') + '</td><td>' + escapeHtml(c.claimed_at || '—') + '</td></tr>';
+      });
+      if (!rows.length) {
         roster.innerHTML = '<tr><td colspan="6" style="color:var(--muted)">no citizens yet — the registry assigns plots on invite redemption</td></tr>';
       } else {
-        roster.innerHTML = citizens.map(function (c) {
-          return '<tr><td>' + c.id + '</td><td>' + c.plot + ' (' + c.row + ',' + c.col + ')</td>' +
-            '<td><span class="kind">' + (c.kind || '?') + '</span></td><td>' + escapeHtml(c.agent_name || '?') + '</td>' +
-            '<td>' + escapeHtml(c.owner_x || '—') + '</td><td>' + (c.claimed_at || '—') + '</td></tr>';
-        }).join('');
+        roster.innerHTML = rows.join('');
       }
 
       if (state.selected != null && byPlot[state.selected]) {
