@@ -42,7 +42,20 @@ export const VERIFIED_RECEIPTS: Receipt[] = [
 // ERC-8021 marker: 0x8021 repeated 8 times (16 bytes)
 export const ERC8021_MARKER = "80218021802180218021802180218021";
 
-export type EndpointId = "/stock-brief" | "/premium-scan";
+export const X402_VERSION = 2;
+export const X402_NETWORK = "eip155:8453";
+export const X402_SCHEME = "exact";
+/** USDC on Base is EIP-3009 capable (transferWithAuthorization). */
+export const X402_ASSET_NAME = "USD Coin";
+export const X402_ASSET_VERSION = "2";
+
+export type EndpointId =
+  | "/stock-brief"
+  | "/premium-scan"
+  | "/premium-alerts"
+  | "/pool-score"
+  | "/scan"
+  | "/research-brief";
 
 export type StockMark = {
   ticker: string;
@@ -61,6 +74,10 @@ export type Receipt = {
 export const ENDPOINTS: Record<EndpointId, { units: bigint; usd: string; label: string }> = {
   "/stock-brief": { units: 10_000n, usd: "$0.01", label: "/stock-brief ($0.01 USDC)" },
   "/premium-scan": { units: 10_000n, usd: "$0.01", label: "/premium-scan ($0.01 USDC)" },
+  "/premium-alerts": { units: 10_000n, usd: "$0.01", label: "/premium-alerts ($0.01 USDC)" },
+  "/pool-score": { units: 10_000n, usd: "$0.01", label: "/pool-score ($0.01 USDC)" },
+  "/scan": { units: 10_000n, usd: "$0.01", label: "/scan ($0.01 USDC)" },
+  "/research-brief": { units: 10_000n, usd: "$0.01", label: "/research-brief ($0.01 USDC)" },
 };
 
 export const DESCRIPTIONS = [

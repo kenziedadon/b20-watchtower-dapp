@@ -1,6 +1,6 @@
 import assert from 'node:assert';
-import { VERIFIED_RECEIPTS, ENDPOINTS, BUILDER_CODE, ERC8021_MARKER } from './src/lib/b20/constants.ts';
-import { checkReceiptAgainstPrice } from './src/lib/b20/x402.ts';
+import { VERIFIED_RECEIPTS, ENDPOINTS, BUILDER_CODE, ERC8021_MARKER, BASE_USDC, WATCHTOWER_SIGNER } from './src/lib/b20/constants.ts';
+import { checkReceiptAgainstPrice, parseChallenge, buildTransferWithAuthorization, encodeXPaymentHeader, requestXPaymentSignature, type Challenge } from './src/lib/b20/x402.ts';
 import { parseItem1, hasBuilderAttribution, buildDataSuffix } from './src/components/watchtower/watchtower.tsx';
 
 let passed = 0;
@@ -134,6 +134,141 @@ describe('ENDPOINTS', () => {
 describe('constants', () => {
   test('BUILDER_CODE is set', () => assert.strictEqual(BUILDER_CODE, 'bc_mxtjmjgd'));
   test('ERC8021_MARKER is 16 bytes of 0x8021', () => assert.strictEqual(ERC8021_MARKER, '80218021802180218021802180218021'));
+});
+
+// --- x402 v2 challenge parsing ---
+const V2_BODY = JSON.stringify({
+  x402Version: 2,
+  error: 'Payment Required',
+  accepts: [
+    {
+      scheme: 'exact',
+      network: 'eip155:8453',
+      amount: '10000',
+      asset: BASE_USDC,
+      payTo: WATCHTOWER_SIGNER,
+      maxTimeoutSeconds: 60,
+      extra: { name: 'USD Coin', version: '2' },
+    },
+  ],
+  resource: 'https://gate.example/stock-brief',
+  mimeType: 'application/json',
+});
+
+describe('parseChallenge — x402 v2 accepts[] shape', () => {
+  test('parses accepts[] offer into a Challenge', () => {
+    const c = parseChallenge('/stock-brief', 'https://gate.example/stock-brief', 402, V2_BODY, null);
+    assert.strictEqual(c.fromAccepts, true);
+    assert.strictEqual(c.x402Version, 2);
+    assert.strictEqual(c.value, 10_000n);
+    assert.strictEqual(c.network, 'eip155:8453');
+    assert.strictEqual(c.scheme, 'exact');
+    assert.strictEqual(c.maxTimeoutSeconds, 60);
+  });
+
+  test('rejects an accepts[] offer naming a non-USDC asset', () => {
+    const bad = JSON.stringify({
+      x402Version: 2,
+      accepts: [
+        {
+          scheme: 'exact',
+          network: 'eip155:8453',
+          amount: '10000',
+          asset: '0x4200000000000000000000000000000000000006',
+          payTo: WATCHTOWER_SIGNER,
+        },
+      ],
+    });
+    assert.throws(
+      () => parseChallenge('/stock-brief', 'https://gate.example/stock-brief', 402, bad, null),
+      /only Base USDC/i,
+    );
+  });
+
+  test('rejects an accepts[] offer with an off-allowlist payTo', () => {
+    const bad = JSON.stringify({
+      x402Version: 2,
+      accepts: [
+        {
+          scheme: 'exact',
+          network: 'eip155:8453',
+          amount: '10000',
+          asset: BASE_USDC,
+          payTo: '0x000000000000000000000000000000000000dEaD',
+        },
+      ],
+    });
+    assert.throws(
+      () => parseChallenge('/stock-brief', 'https://gate.example/stock-brief', 402, bad, null),
+      /pinned recipient list/i,
+    );
+  });
+
+  test('parses a v2 challenge delivered in the base64 Payment-Required header', () => {
+    const b64 = Buffer.from(V2_BODY, 'utf8').toString('base64');
+    const c = parseChallenge('/premium-scan', 'https://gate.example/premium-scan', 402, '', b64);
+    assert.strictEqual(c.fromAccepts, true);
+    assert.strictEqual(c.value, 10_000n);
+  });
+});
+
+// --- x402 v2 payment payload ---
+const CHALLENGE: Challenge = {
+  asset: BASE_USDC,
+  payTo: WATCHTOWER_SIGNER,
+  value: 10_000n,
+  network: 'eip155:8453',
+  scheme: 'exact',
+  x402Version: 2,
+  fromAccepts: true,
+  maxTimeoutSeconds: 60,
+};
+const PAYER = '0x1111111111111111111111111111111111111111';
+
+describe('x402 v2 EIP-3009 payment payload', () => {
+  test('buildTransferWithAuthorization uses the exact challenged amount', () => {
+    const auth = buildTransferWithAuthorization(CHALLENGE, PAYER, 1_000_000);
+    assert.strictEqual(auth.from, PAYER);
+    assert.strictEqual(auth.to, WATCHTOWER_SIGNER);
+    assert.strictEqual(auth.value, 10_000n);
+    assert.strictEqual(auth.validAfter, 1_000_000n);
+    assert.strictEqual(auth.validBefore, 1_000_060n);
+    assert.ok(auth.nonce.match(/^0x[0-9a-f]{64}$/));
+  });
+
+  test('buildTransferWithAuthorization rejects a malformed payer', () => {
+    assert.throws(() => buildTransferWithAuthorization(CHALLENGE, 'not-an-address', 0), /payer address/i);
+  });
+
+  test('encodeXPaymentHeader round-trips through base64url JSON', () => {
+    const auth = buildTransferWithAuthorization(CHALLENGE, PAYER, 1_000_000);
+    const header = encodeXPaymentHeader(CHALLENGE, auth, '0xdeadbeef');
+    assert.ok(!/[+/=]/.test(header));
+    const decoded = JSON.parse(Buffer.from(header, 'base64').toString('utf8'));
+    assert.strictEqual(decoded.x402Version, 2);
+    assert.strictEqual(decoded.scheme, 'exact');
+    assert.strictEqual(decoded.network, 'eip155:8453');
+    assert.strictEqual(decoded.payload.signature, '0xdeadbeef');
+    assert.strictEqual(decoded.payload.authorization.value, '10000');
+  });
+
+  test('requestXPaymentSignature drives eth_signTypedData_v4 and returns a header', async () => {
+    const calls = [];
+    const provider = {
+      request: async (args) => {
+        calls.push(args);
+        return '0xsigned';
+      },
+    };
+    const { auth, header } = await requestXPaymentSignature(provider, PAYER, CHALLENGE, 1_000_000);
+    assert.strictEqual(calls.length, 1);
+    assert.strictEqual(calls[0].method, 'eth_signTypedData_v4');
+    const typedData = JSON.parse(String(calls[0].params[1]));
+    assert.strictEqual(typedData.domain.verifyingContract.toLowerCase(), BASE_USDC.toLowerCase());
+    assert.strictEqual(typedData.primaryType, 'TransferWithAuthorization');
+    const decoded = JSON.parse(Buffer.from(header, 'base64').toString('utf8'));
+    assert.strictEqual(decoded.payload.signature, '0xsigned');
+  });
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
