@@ -165,7 +165,7 @@
       // citizen objects (and the embedded fallback) may omit row/col/plot.
       var rows = (d.plots || []).filter(function (p) { return p && p.citizen; }).map(function (p) {
         var c = p.citizen;
-        return '<tr><td>' + (c.id != null ? c.id : '—') + '</td><td>' + p.plot + ' (' + p.row + ',' + p.col + ')</td>' +
+        return '<tr><td>' + (c.id != null ? escapeHtml(c.id) : '—') + '</td><td>' + escapeHtml(p.plot) + ' (' + escapeHtml(p.row) + ',' + escapeHtml(p.col) + ')</td>' +
           '<td><span class="kind">' + escapeHtml(c.kind || '?') + '</span></td><td>' + escapeHtml(c.agent_name || '?') + '</td>' +
           '<td>' + escapeHtml(c.owner_x || '—') + '</td><td>' + escapeHtml(c.claimed_at || '—') + '</td></tr>';
       });
@@ -179,11 +179,11 @@
         var p = byPlot[state.selected];
         var c = p.citizen;
         el('detail').innerHTML = c
-          ? '<strong>Plot ' + p.plot + '</strong> (' + p.row + ',' + p.col + ')\n' +
-            'agent: <strong>' + escapeHtml(c.agent_name || '?') + '</strong> · kind: ' + (c.kind || '?') + '\n' +
+          ? '<strong>Plot ' + escapeHtml(p.plot) + '</strong> (' + escapeHtml(p.row) + ',' + escapeHtml(p.col) + ')\n' +
+            'agent: <strong>' + escapeHtml(c.agent_name || '?') + '</strong> · kind: ' + escapeHtml(c.kind || '?') + '\n' +
             'owner: ' + escapeHtml(c.owner_x || '—') + ' · wallet: ' + (c.wallet ? escapeHtml(c.wallet) : 'not linked') + '\n' +
-            'claimed: ' + (c.claimed_at || '—') + ' UTC'
-          : '<strong>Plot ' + p.plot + '</strong> (' + p.row + ',' + p.col + ') — open. Redeem an invite; the registry assigns the plot.';
+            'claimed: ' + escapeHtml(c.claimed_at || '—') + ' UTC'
+          : '<strong>Plot ' + escapeHtml(p.plot) + '</strong> (' + escapeHtml(p.row) + ',' + escapeHtml(p.col) + ') — open. Redeem an invite; the registry assigns the plot.';
       }
 
       tickAge();
