@@ -110,6 +110,7 @@
         <span class="badge badge-ok">ERC-8004 Agent #1151481</span>
         <span class="badge badge-accent">Builder Codes: bc_mxtjmjgd + bc_zbkeegkt</span>
         <span class="badge badge-ok">x402 USDC Micropayments</span>
+        <a href="./town.html" class="badge badge-accent" style="text-decoration:none;">Basebuilder Town Panel →</a>
       </div>
     </header>
 
@@ -372,8 +373,6 @@ and only move after a second, explicit USDC authorization.</pre>
     renderTable();
     updateClock();
     setInterval(updateClock, 1000);
-    // Free desk path only — never hits /stock-brief or /premium-scan.
-    void refreshFreeDesk(false);
 
     // ===== UTILITIES ====
     function shortAddr(addr) {
@@ -698,6 +697,11 @@ and only move after a second, explicit USDC authorization.</pre>
         return;
       }
       if (!force && lastFreeFetch && Date.now() - lastFreeFetch < FREE_TTL_MS) {
+        // Fresh in-memory fetch but no readable cache (e.g. sessionStorage
+        // unavailable). Do not hammer the endpoints; keep the current board
+        // rendered and show its true age.
+        markSourceEl.textContent = markSource + ' · cache age ' + Math.round((Date.now() - lastFreeFetch) / 1000) + 's';
+        setSourcePills('free');
         return;
       }
       try {
@@ -711,6 +715,9 @@ and only move after a second, explicit USDC authorization.</pre>
       } catch (err) {
         // CORS or network: keep published desk marks. Optional gateway can still refresh later.
         console.warn('[b20] free desk unavailable, desk-marks fallback:', err && err.message ? err.message : err);
+        // Back off: advance lastFreeFetch so a blocked environment does not
+        // re-hit the failing endpoints on every refresh tick.
+        lastFreeFetch = Date.now();
         marks = [...CONFIG.DESK_MARKS];
         markSource = 'Published desk marks (free path blocked)';
         markSourceEl.textContent = markSource;
@@ -718,6 +725,13 @@ and only move after a second, explicit USDC authorization.</pre>
         renderTable();
       }
     }
+
+    // Free desk init + 90s cache cycle. Must run HERE (after FREE_TTL_MS and
+    // lastFreeFetch are initialized) — calling refreshFreeDesk from the INIT
+    // block above hit the temporal dead zone and threw before the board
+    // ever populated. Free desk path only — never hits /stock-brief or /premium-scan.
+    void refreshFreeDesk(false);
+    setInterval(function () { void refreshFreeDesk(false); }, FREE_TTL_MS);
 
     // ===== GATEWAY OPERATIONS ====
     async function pingHealth(base) {

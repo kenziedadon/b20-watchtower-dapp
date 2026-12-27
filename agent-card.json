@@ -41,6 +41,12 @@
       "description": "Read-only market scan endpoint for the B20 watchtower board. Non-holding analyst agent; holds and trades nothing. Pay-per-call via x402 ($0.01 USDC)."
     },
     {
+      "name": "town-panel",
+      "endpoint": "https://kenziedadon.github.io/b20-watchtower-dapp/town.html",
+      "version": "2",
+      "description": "Public Basebuilder town panel: 10×10 plot registry, founder claims, and citizen roster pulled from the gate's public /town/map endpoint (embedded snapshot fallback). Read-only; no wallet, no payments."
+    },
+    {
       "name": "x402-research-brief",
       "endpoint": "https://mckenzie-thinkpad-t450.tail294ad6.ts.net/research-brief",
       "version": "2",

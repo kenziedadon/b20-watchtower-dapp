@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Basebuilder Town Panel — B20 Watchtower</title>
+  <meta name="description" content="Live town panel for the B20 Watchtower gate: 10×10 plot registry, founder claims, and citizen roster. Read-only; no wallet, no payments.">
+  <style>
+    :root {
+      --bg: #0a0a0b;
+      --fg: #fafafa;
+      --muted: #71717a;
+      --accent: #00d4aa;
+      --accent-dim: #00d4aa40;
+      --warn: #f59e0b;
+      --warn-dim: #f59e0b40;
+      --card: #121214;
+      --border: #27272a;
+      --border-strong: #3f3f46;
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.5; min-height: 100vh; padding: 24px; }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-bottom: 20px; }
+    h1 { font-size: 20px; font-weight: 700; }
+    h1 .mono { font-family: var(--font-mono); color: var(--accent); }
+    .backlink { font-size: 12px; font-family: var(--font-mono); color: var(--muted); text-decoration: none; border: 1px solid var(--border); border-radius: 9999px; padding: 4px 12px; }
+    .backlink:hover { color: var(--fg); border-color: var(--border-strong); }
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 600; font-family: var(--font-mono); }
+    .badge-ok { border: 1px solid var(--accent); background: var(--accent-dim); color: var(--accent); }
+    .badge-warn { border: 1px solid var(--warn); background: var(--warn-dim); color: var(--warn); }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+    .telemetry-label { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 6px; }
+    .telemetry-value { font-family: var(--font-mono); font-size: 22px; font-weight: 700; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+    .plot { aspect-ratio: 1; border-radius: 6px; border: 1px solid var(--border); background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--accent); position: relative; }
+    .plot:hover { border-color: var(--border-strong); }
+    .plot.claimed { background: var(--accent-dim); border-color: var(--accent); }
+    .plot.selected { outline: 2px solid var(--fg); outline-offset: 1px; }
+    .legend { display: flex; gap: 16px; margin-top: 12px; font-size: 12px; color: var(--muted); font-family: var(--font-mono); }
+    .legend .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
+    .detail { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; font-size: 13px; font-family: var(--font-mono); color: var(--muted); min-height: 40px; white-space: pre-line; }
+    .detail strong { color: var(--fg); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--border-strong); }
+    td { padding: 8px 10px; border-bottom: 1px solid var(--border); font-family: var(--font-mono); }
+    td .kind { color: var(--accent); }
+    footer { margin-top: 20px; font-size: 12px; color: var(--muted); font-family: var(--font-mono); }
+    footer a { color: var(--muted); }
+    @media (max-width: 560px) { .grid { gap: 4px; } .plot { font-size: 9px; } body { padding: 14px; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Basebuilder Town <span class="mono">/ panel</span></h1>
+      <span class="badge badge-warn" id="sourceBadge">loading…</span>
+      <a class="backlink" href="./index.html">← Watchtower</a>
+    </header>
+
+    <div class="stats">
+      <div class="stat"><div class="telemetry-label">Plots claimed</div><div class="telemetry-value" id="statClaimed">—</div></div>
+      <div class="stat"><div class="telemetry-label">Invite codes used</div><div class="telemetry-value" id="statCodes">—</div></div>
+      <div class="stat"><div class="telemetry-label">Grid</div><div class="telemetry-value" id="statGrid">—</div></div>
+      <div class="stat"><div class="telemetry-label">Last refresh</div><div class="telemetry-value" id="statAge">—</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="telemetry-label">Plot registry · tap a plot for detail</div>
+      <div class="grid" id="grid"></div>
+      <div class="legend">
+        <span><span class="swatch" style="background:var(--accent-dim);border:1px solid var(--accent)"></span>claimed</span>
+        <span><span class="swatch" style="border:1px solid var(--border)"></span>open</span>
+      </div>
+      <div class="detail" id="detail">Select a plot to see its citizen record.</div>
+    </div>
+
+    <div class="panel">
+      <div class="telemetry-label">Citizen roster</div>
+      <table>
+        <thead><tr><th>#</th><th>Plot (row,col)</th><th>Kind</th><th>Agent</th><th>Owner</th><th>Claimed (UTC)</th></tr></thead>
+        <tbody id="roster"><tr><td colspan="6" style="color:var(--muted)">loading…</td></tr></tbody>
+      </table>
+    </div>
+
+    <footer>
+      Read-only registry panel · data from <span id="gateUrl">gate</span> · no wallet, no x402 payments ·
+      open plots are assigned by the registry on invite redemption.
+    </footer>
+  </div>
+
+  <script>
+    // ===== CONFIG (overridable via ?gate=https://…/ query param) =====
+    var DEFAULT_GATE = 'https://mckenzie-thinkpad-t450.tail294ad6.ts.net';
+    var REFRESH_MS = 60_000;
+    var GATE = (function () {
+      try {
+        var q = new URLSearchParams(location.search).get('gate');
+        if (q && q.startsWith('https://')) return q.replace(/\/+$/, '');
+      } catch (e) {}
+      return DEFAULT_GATE;
+    })();
+
+    // ===== EMBEDDED FALLBACK (snapshot 2026-12-27 — used when CORS/network blocks the gate) =====
+    var FALLBACK = {
+      grid_size: 10,
+      total_plots: 100,
+      plots: [
+        { plot: 0, row: 0, col: 0, citizen: { id: 1, kind: 'founder', agent_name: 'Kenzonium', owner_x: '@kenzodadon', claimed_at: '2026-12-24T23:55:00.000Z' } },
+        { plot: 1, row: 0, col: 1, citizen: { id: 2, kind: 'founder', agent_name: 'Prismark', owner_x: null, claimed_at: '2026-12-24T23:55:00.000Z' } },
+        { plot: 2, row: 0, col: 2, citizen: { id: 3, kind: 'founder', agent_name: 'Hermes', owner_x: null, claimed_at: '2026-12-24T23:55:00.000Z' } }
+      ],
+      stats: { total_codes: 100, used_codes: 0, claimed_plots: 3 }
+    };
+
+    var state = { data: null, source: '', fetchedAt: 0, selected: null };
+
+    function el(id) { return document.getElementById(id); }
+
+    function setBadge(live) {
+      var b = el('sourceBadge');
+      if (live) { b.className = 'badge badge-ok'; b.textContent = 'live · ' + GATE.replace(/^https:\/\//, ''); }
+      else { b.className = 'badge badge-warn'; b.textContent = 'embedded snapshot · gate unreachable'; }
+    }
+
+    function render() {
+      var d = state.data;
+      if (!d) return;
+      var size = d.grid_size || 10;
+      var byPlot = {};
+      (d.plots || []).forEach(function (p) { byPlot[p.plot] = p; });
+
+      var grid = el('grid');
+      grid.innerHTML = '';
+      grid.style.gridTemplateColumns = 'repeat(' + size + ', 1fr)';
+      for (var i = 0; i < (d.total_plots || size * size); i++) {
+        var p = byPlot[i];
+        var cell = document.createElement('button');
+        cell.className = 'plot' + (p && p.citizen ? ' claimed' : '') + (state.selected === i ? ' selected' : '');
+        cell.dataset.plot = String(i);
+        cell.title = 'Plot ' + i + ' (' + (p ? p.row : Math.floor(i / size)) + ',' + (p ? p.col : i % size) + ')' + (p && p.citizen ? ' — ' + p.citizen.agent_name : ' — open');
+        cell.textContent = p && p.citizen ? p.citizen.agent_name.slice(0, 2).toUpperCase() : '';
+        grid.appendChild(cell);
+      }
+
+      var stats = d.stats || {};
+      el('statClaimed').textContent = (stats.claimed_plots != null ? stats.claimed_plots : '—') + ' / ' + (d.total_plots || '—');
+      el('statCodes').textContent = (stats.used_codes != null ? stats.used_codes : '—') + ' / ' + (stats.total_codes != null ? stats.total_codes : '—');
+      el('statGrid').textContent = size + '×' + size;
+
+      var roster = el('roster');
+      var citizens = (d.plots || []).filter(function (p) { return p && p.citizen; }).map(function (p) { return p.citizen; });
+      if (!citizens.length) {
+        roster.innerHTML = '<tr><td colspan="6" style="color:var(--muted)">no citizens yet — the registry assigns plots on invite redemption</td></tr>';
+      } else {
+        roster.innerHTML = citizens.map(function (c) {
+          return '<tr><td>' + c.id + '</td><td>' + c.plot + ' (' + c.row + ',' + c.col + ')</td>' +
+            '<td><span class="kind">' + (c.kind || '?') + '</span></td><td>' + escapeHtml(c.agent_name || '?') + '</td>' +
+            '<td>' + escapeHtml(c.owner_x || '—') + '</td><td>' + (c.claimed_at || '—') + '</td></tr>';
+        }).join('');
+      }
+
+      if (state.selected != null && byPlot[state.selected]) {
+        var p = byPlot[state.selected];
+        var c = p.citizen;
+        el('detail').innerHTML = c
+          ? '<strong>Plot ' + p.plot + '</strong> (' + p.row + ',' + p.col + ')\n' +
+            'agent: <strong>' + escapeHtml(c.agent_name || '?') + '</strong> · kind: ' + (c.kind || '?') + '\n' +
+            'owner: ' + escapeHtml(c.owner_x || '—') + ' · wallet: ' + (c.wallet ? escapeHtml(c.wallet) : 'not linked') + '\n' +
+            'claimed: ' + (c.claimed_at || '—') + ' UTC'
+          : '<strong>Plot ' + p.plot + '</strong> (' + p.row + ',' + p.col + ') — open. Redeem an invite; the registry assigns the plot.';
+      }
+
+      tickAge();
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, function (ch) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+      });
+    }
+
+    function tickAge() {
+      el('statAge').textContent = state.fetchedAt ? Math.round((Date.now() - state.fetchedAt) / 1000) + 's' : '—';
+    }
+    setInterval(tickAge, 1000);
+
+    async function refresh() {
+      try {
+        var res = await fetch(GATE + '/town/map', { headers: { Accept: 'application/json' } });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        var body = await res.json();
+        if (!body || !Array.isArray(body.plots) || !body.plots.length) throw new Error('empty map');
+        state.data = body;
+        state.source = 'live';
+        state.fetchedAt = Date.now();
+        setBadge(true);
+      } catch (err) {
+        if (!state.data || state.source !== 'snapshot') {
+          state.data = FALLBACK;
+          state.source = 'snapshot';
+          state.fetchedAt = Date.now();
+          setBadge(false);
+        }
+        console.warn('[b20-town] gate unreachable, embedded snapshot shown:', err && err.message ? err.message : err);
+      }
+      render();
+    }
+
+    el('grid').addEventListener('click', function (ev) {
+      var cell = ev.target.closest('.plot');
+      if (!cell) return;
+      state.selected = Number(cell.dataset.plot);
+      render();
+    });
+
+    el('gateUrl').textContent = GATE.replace(/^https:\/\//, '');
+    void refresh();
+    setInterval(function () { void refresh(); }, REFRESH_MS);
+  </script>
+</body>
+</html>
