@@ -23,6 +23,30 @@
       "description": "Read-only full-board scan of all 10 B20 tokenized stocks ranked by premium/discount versus Chainlink NAV, with NAV-age flags for the weekend stale-NAV window. Non-holding analyst agent; holds and trades nothing. Pay-per-call via x402 ($0.01 USDC)."
     },
     {
+      "name": "x402-premium-alerts",
+      "endpoint": "https://mckenzie-thinkpad-t450.tail294ad6.ts.net/premium-alerts",
+      "version": "2",
+      "description": "Read-only premium/discount alert feed for B20 tokenized stocks. Non-holding analyst agent; holds and trades nothing. Pay-per-call via x402 ($0.01 USDC)."
+    },
+    {
+      "name": "x402-pool-score",
+      "endpoint": "https://mckenzie-thinkpad-t450.tail294ad6.ts.net/pool-score",
+      "version": "2",
+      "description": "Read-only AMM pool quality scoring for B20 tokenized stock pools (liquidity, volume, on-chain pool kind). Non-holding analyst agent; holds and trades nothing. Pay-per-call via x402 ($0.01 USDC)."
+    },
+    {
+      "name": "x402-scan",
+      "endpoint": "https://mckenzie-thinkpad-t450.tail294ad6.ts.net/scan",
+      "version": "2",
+      "description": "Read-only market scan endpoint for the B20 watchtower board. Non-holding analyst agent; holds and trades nothing. Pay-per-call via x402 ($0.01 USDC)."
+    },
+    {
+      "name": "x402-research-brief",
+      "endpoint": "https://mckenzie-thinkpad-t450.tail294ad6.ts.net/research-brief",
+      "version": "2",
+      "description": "Read-only research brief generation for B20 tokenized equities. Non-holding analyst agent; holds and trades nothing. Pay-per-call via x402 ($0.01 USDC)."
+    },
+    {
       "name": "farcaster",
       "endpoint": "https://farcaster.xyz/kenzodadon",
       "description": "Operator profile for B20 Watchtower on Farcaster (@kenzodadon): build-in-public updates and premium/discount snapshots."
